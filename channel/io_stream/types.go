@@ -131,11 +131,10 @@ type IoStreamConnection struct {
 
 	// readLargeFrame tracks an in-progress large frame being assembled.
 	// nil when no large frame is being read. Matches C++ read_buffer_manager body phase.
+	// Its buffer belongs to that frame alone: once the frame is complete, the received callback
+	// is told that it owns the payload, and the state is dropped whether or not the callback
+	// kept it.
 	readLargeFrame *readLargeFrameState
-
-	// payloadOwned tells whether the payload of the received callback that is running owns its
-	// buffer, see IsReceivedPayloadOwned. Only the read goroutine of the connection touches it.
-	payloadOwned bool
 
 	// writeQueue is the channel for outgoing messages.
 	// It is intentionally never closed; teardown is signaled via closedCh so
@@ -172,18 +171,6 @@ type IoStreamConnection struct {
 // IsPeerClosed reports whether the read loop observed EOF or a peer reset.
 func (c *IoStreamConnection) IsPeerClosed() bool {
 	return c.peerClosed.Load()
-}
-
-// IsReceivedPayloadOwned reports whether the payload of the received callback that is running
-// owns its buffer.
-//
-// The stream reuses its read buffer once the callback returns, so a payload taken from that
-// buffer has to be copied by anyone who keeps it. A large frame is different: its buffer
-// belongs to that frame alone and the stream drops it after the callback, so the payload can be
-// kept as it is. The answer is only meaningful inside the callback, on the goroutine that
-// runs it.
-func (c *IoStreamConnection) IsReceivedPayloadOwned() bool {
-	return c.payloadOwned
 }
 
 // GetAddress returns the connection address.

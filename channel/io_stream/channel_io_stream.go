@@ -656,11 +656,10 @@ func (c *IoStreamChannel) deliverFrame(conn *IoStreamConnection, expectedHash ui
 	return false
 }
 
-// fireReceived invokes the received callbacks and records, for the time they run, whether the
-// payload owns its buffer; see IoStreamConnection.IsReceivedPayloadOwned.
+// fireReceived hands a received payload to the callbacks. owned tells them whether it has a
+// buffer of its own that they may keep, see IoStreamCallbackFunc.
 func (c *IoStreamChannel) fireReceived(conn *IoStreamConnection, status int32, payload []byte, owned bool) {
-	conn.payloadOwned = owned
-	c.fireCallbackWithData(IoStreamCallbackEventTypeReceived, conn, status, payload)
+	c.fireCallbackWithData(IoStreamCallbackEventTypeReceived, conn, status, payload, owned)
 }
 
 // writeLoop handles writing data to a connection.
@@ -728,7 +727,7 @@ func (c *IoStreamChannel) writeFrameAndNotify(conn *IoStreamConnection, data []b
 		n, err := conn.conn.Write(data[written:])
 		if err != nil {
 			conn.SetFlag(IoStreamConnectionFlagWriting, false)
-			c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, int32(error_code.EN_ATBUS_ERR_WRITE_FAILED), payload)
+			c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, int32(error_code.EN_ATBUS_ERR_WRITE_FAILED), payload, false)
 			return false
 		}
 		written += n
@@ -738,7 +737,7 @@ func (c *IoStreamChannel) writeFrameAndNotify(conn *IoStreamConnection, data []b
 
 	// Fire written callback - extract payload from frame for callback
 	// Frame format: [hash:4][varint:N][payload]
-	c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, 0, payload)
+	c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, 0, payload, false)
 
 	return true
 }
@@ -799,7 +798,7 @@ func (c *IoStreamChannel) writeMergedFramesAndNotify(conn *IoStreamConnection, f
 		if err != nil {
 			conn.SetFlag(IoStreamConnectionFlagWriting, false)
 			for _, frame := range frames {
-				c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, int32(error_code.EN_ATBUS_ERR_WRITE_FAILED), extractFramePayload(frame))
+				c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, int32(error_code.EN_ATBUS_ERR_WRITE_FAILED), extractFramePayload(frame), false)
 			}
 			return false
 		}
@@ -810,7 +809,7 @@ func (c *IoStreamChannel) writeMergedFramesAndNotify(conn *IoStreamConnection, f
 
 	// Fire written callbacks for each original frame
 	for _, frame := range frames {
-		c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, 0, extractFramePayload(frame))
+		c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, 0, extractFramePayload(frame), false)
 	}
 
 	return true
@@ -994,13 +993,14 @@ func (c *IoStreamChannel) setTCPOptions(conn net.Conn) {
 	}
 }
 
-// fireCallback fires a callback event.
+// fireCallback fires a callback event that carries no data.
 func (c *IoStreamChannel) fireCallback(eventType IoStreamCallbackEventType, conn *IoStreamConnection, status int32) {
-	c.fireCallbackWithData(eventType, conn, status, nil)
+	c.fireCallbackWithData(eventType, conn, status, nil, false)
 }
 
-// fireCallbackWithData fires a callback event with data.
-func (c *IoStreamChannel) fireCallbackWithData(eventType IoStreamCallbackEventType, conn *IoStreamConnection, status int32, data []byte) {
+// fireCallbackWithData fires a callback event with its data and tells the callbacks whether
+// they own it, see IoStreamCallbackFunc.
+func (c *IoStreamChannel) fireCallbackWithData(eventType IoStreamCallbackEventType, conn *IoStreamConnection, status int32, data []byte, owned bool) {
 	if eventType < 0 || eventType >= IoStreamCallbackEventTypeMax {
 		return
 	}
@@ -1015,14 +1015,14 @@ func (c *IoStreamChannel) fireCallbackWithData(eventType IoStreamCallbackEventTy
 	// Channel-level callback
 	channelCallback := c.eventHandleSet.GetCallback(eventType)
 	if channelCallback != nil {
-		channelCallback(c, conn, status, data)
+		channelCallback(c, conn, status, data, owned)
 	}
 
 	// Connection-level callback
 	if conn != nil {
 		connCallback := conn.eventHandleSet.GetCallback(eventType)
 		if connCallback != nil {
-			connCallback(c, conn, status, data)
+			connCallback(c, conn, status, data, owned)
 		}
 	}
 }

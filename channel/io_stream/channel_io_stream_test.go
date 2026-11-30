@@ -145,7 +145,7 @@ func runIoStreamBasic(t *testing.T, listenAddress string, dialAddresses []string
 	accepted := make(chan types.IoStreamConnection, len(dialAddresses))
 	var connected atomic.Int32
 	server.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, _ interface{}) {
+		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, _ interface{}, _ bool) {
 			assert.Same(t, server, ch)
 			assert.NotNil(t, conn)
 			assert.Zero(t, status)
@@ -155,7 +155,7 @@ func runIoStreamBasic(t *testing.T, listenAddress string, dialAddresses []string
 			}
 		})
 	client.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, _ interface{}) {
+		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, _ interface{}, _ bool) {
 			assert.Same(t, client, ch)
 			assert.NotNil(t, conn)
 			assert.Zero(t, status)
@@ -165,7 +165,7 @@ func runIoStreamBasic(t *testing.T, listenAddress string, dialAddresses []string
 	receive := func(ch *IoStreamChannel, capacity int) <-chan []byte {
 		frames := make(chan []byte, capacity)
 		ch.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-			func(receiver types.IoStreamChannel, conn types.IoStreamConnection, status int32, data interface{}) {
+			func(receiver types.IoStreamChannel, conn types.IoStreamConnection, status int32, data interface{}, _ bool) {
 				assert.Same(t, ch, receiver)
 				assert.NotNil(t, conn)
 				assert.Zero(t, status)
@@ -247,7 +247,7 @@ func TestIoStreamTcpResetByClient(t *testing.T) {
 	var connectedCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeDisconnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			assert.NotNil(t, channel)
 			assert.NotNil(t, conn)
 			t.Logf("server disconnect: %s", conn.GetAddress().GetAddress())
@@ -255,12 +255,12 @@ func TestIoStreamTcpResetByClient(t *testing.T) {
 		})
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -320,7 +320,7 @@ func TestIoStreamTcpResetByServer(t *testing.T) {
 	var connectedCount atomic.Int32
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeDisconnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			assert.NotNil(t, channel)
 			assert.NotNil(t, conn)
 			t.Logf("client disconnect: %s", conn.GetAddress().GetAddress())
@@ -328,12 +328,12 @@ func TestIoStreamTcpResetByServer(t *testing.T) {
 		})
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -394,7 +394,7 @@ func testIoStreamReceiveSizeLimits(t *testing.T, addr string) {
 		data   []byte
 	}
 	received := make(chan receipt, 4)
-	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived, func(_ types.IoStreamChannel, _ types.IoStreamConnection, status int32, value any) {
+	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived, func(_ types.IoStreamChannel, _ types.IoStreamConnection, status int32, value any, _ bool) {
 		data, _ := value.([]byte)
 		received <- receipt{status, bytes.Clone(data)}
 	})
@@ -467,15 +467,15 @@ func TestIoStreamCallbackOnWritten(t *testing.T) {
 	var recvCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			// Set written callback on the connection
 			conn.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeWritten,
-				func(ch types.IoStreamChannel, c types.IoStreamConnection, st int32, pd interface{}) {
+				func(ch types.IoStreamChannel, c types.IoStreamConnection, st int32, pd interface{}, _ bool) {
 					assert.NotNil(t, ch)
 					assert.NotNil(t, c)
 					assert.Equal(t, int32(0), st)
@@ -489,7 +489,7 @@ func TestIoStreamCallbackOnWritten(t *testing.T) {
 
 	// Setup receive callback on server to verify data arrives
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			recvCount.Add(1)
 		})
 
@@ -577,7 +577,7 @@ func TestIoStreamUnixResetByClient(t *testing.T) {
 	var connectedCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeDisconnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			assert.NotNil(t, channel)
 			assert.NotNil(t, conn)
 			t.Logf("unix server disconnect: %s", conn.GetAddress().GetAddress())
@@ -585,12 +585,12 @@ func TestIoStreamUnixResetByClient(t *testing.T) {
 		})
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -655,7 +655,7 @@ func TestIoStreamUnixResetByServer(t *testing.T) {
 	var connectedCount atomic.Int32
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeDisconnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			assert.NotNil(t, channel)
 			assert.NotNil(t, conn)
 			t.Logf("unix client disconnect: %s", conn.GetAddress().GetAddress())
@@ -663,12 +663,12 @@ func TestIoStreamUnixResetByServer(t *testing.T) {
 		})
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -785,13 +785,13 @@ func TestIoStreamPipeBasic(t *testing.T) {
 	testBuf := getTestBuffer()
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			assert.Equal(t, int32(0), status)
 			checkFlag.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			assert.Equal(t, int32(0), status)
 			checkFlag.Add(1)
 		})
@@ -813,7 +813,7 @@ func TestIoStreamPipeBasic(t *testing.T) {
 
 	// Setup receive callback
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			data, ok := privData.([]byte)
 			if !ok || data == nil {
 				t.Errorf("recv: privData should be []byte")
@@ -872,12 +872,12 @@ func TestIoStreamDnsConnect(t *testing.T) {
 	var connectedCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -942,12 +942,12 @@ func TestIoStreamIpv6Connect(t *testing.T) {
 	var connectedCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -1001,12 +1001,12 @@ func TestIoStreamSendAfterClose(t *testing.T) {
 	var connectedCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -1108,7 +1108,7 @@ func TestIoStreamTcpDisconnectAfterTransportClose(t *testing.T) {
 	t.Cleanup(func() { client.Close(); server.Close() })
 	var callbacks atomic.Int32
 	client.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeDisconnected,
-		func(types.IoStreamChannel, types.IoStreamConnection, int32, interface{}) { callbacks.Add(1) })
+		func(types.IoStreamChannel, types.IoStreamConnection, int32, interface{}, bool) { callbacks.Add(1) })
 	require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, server.Listen(addr))
 	connection, status := client.Connect(addr)
 	require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, status)
@@ -1213,13 +1213,13 @@ func TestIoStreamConnectionStatusAndFlags(t *testing.T) {
 	var svrAcceptedConn *IoStreamConnection
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			svrAcceptedConn = conn.(*IoStreamConnection)
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -1369,19 +1369,19 @@ func TestIoStreamBidirectionalCommunication(t *testing.T) {
 	testBuf := getTestBuffer()
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			svrAcceptedConn = conn
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	// Receive callback on server
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			data, ok := privData.([]byte)
 			if !ok {
 				return
@@ -1392,7 +1392,7 @@ func TestIoStreamBidirectionalCommunication(t *testing.T) {
 
 	// Receive callback on client
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			data, ok := privData.([]byte)
 			if !ok {
 				return
@@ -1450,12 +1450,12 @@ func TestIoStreamMultipleConnectionsSimultaneousData(t *testing.T) {
 	var totalRecvCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			totalRecvCount.Add(1)
 		})
 
@@ -1470,7 +1470,7 @@ func TestIoStreamMultipleConnectionsSimultaneousData(t *testing.T) {
 	for i := 0; i < numClients; i++ {
 		clients[i] = NewIoStreamChannel(ctx, nil)
 		clients[i].GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-			func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+			func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 				connectedCount.Add(1)
 			})
 		conn, errCode := clients[i].Connect(fmt.Sprintf("ipv4://127.0.0.1:%d", port))
@@ -1533,12 +1533,12 @@ func TestIoStreamContextCancellation(t *testing.T) {
 	var connectedCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -1583,17 +1583,17 @@ func TestIoStreamDisconnectIndividual(t *testing.T) {
 	var disconnectedCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeDisconnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			disconnectedCount.Add(1)
 		})
 
@@ -1748,7 +1748,7 @@ func TestIoStreamEventHandleSet(t *testing.T) {
 	// Set callback and verify
 	var called atomic.Bool
 	ch.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			called.Store(true)
 		})
 	assert.NotNil(t, ch.GetEventHandleSet().GetCallback(IoStreamCallbackEventTypeReceived))
@@ -1776,10 +1776,10 @@ func TestIoStreamConnectionLevelCallback(t *testing.T) {
 	var connRecvCount atomic.Int32
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			// Set connection-level receive callback on accepted connection
 			conn.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-				func(ch types.IoStreamChannel, c types.IoStreamConnection, st int32, pd interface{}) {
+				func(ch types.IoStreamChannel, c types.IoStreamConnection, st int32, pd interface{}, _ bool) {
 					connRecvCount.Add(1)
 				})
 			connectedCount.Add(1)
@@ -1787,12 +1787,12 @@ func TestIoStreamConnectionLevelCallback(t *testing.T) {
 
 	// Channel-level receive callback
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			channelRecvCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
@@ -1845,19 +1845,19 @@ func TestIoStreamTcpServerSendsManyBigBuffers(t *testing.T) {
 	testBuf := getTestBuffer()
 
 	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeAccepted,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			svrAcceptedConn = conn
 			connectedCount.Add(1)
 		})
 
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeConnected,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			connectedCount.Add(1)
 		})
 
 	// Recv callback on client
 	cli.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(channel types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			data, ok := privData.([]byte)
 			if !ok || data == nil {
 				return
@@ -1955,7 +1955,7 @@ func TestProcessReadHeadFramesSmallFrameCompaction(t *testing.T) {
 	var received [][]byte
 	var mu sync.Mutex
 	channel.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			data, ok := privData.([]byte)
 			if !ok || data == nil {
 				return
@@ -2081,7 +2081,7 @@ func TestReadLoopSmallFrameCompactionViaPipe(t *testing.T) {
 	var receivedPayloads [][]byte
 	var mu sync.Mutex
 	channel.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			data, ok := privData.([]byte)
 			if !ok || data == nil {
 				return
@@ -2174,7 +2174,7 @@ func TestReadLoopManySmallFramesBoundaryStress(t *testing.T) {
 	var receivedPayloads [][]byte
 	var mu sync.Mutex
 	channel.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}) {
+		func(ch types.IoStreamChannel, conn types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			data, ok := privData.([]byte)
 			if !ok || data == nil {
 				return
@@ -2275,7 +2275,7 @@ func TestIoStreamDisconnectCreatedConnection(t *testing.T) {
 
 	var disconnected atomic.Int32
 	channel.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeDisconnected,
-		func(ch types.IoStreamChannel, c types.IoStreamConnection, status int32, privData interface{}) {
+		func(ch types.IoStreamChannel, c types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			disconnected.Add(1)
 		})
 
@@ -2465,7 +2465,7 @@ func TestIoStreamReadEgainCountResetOnSuccess(t *testing.T) {
 
 	var recvCount atomic.Int32
 	channel.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived,
-		func(ch types.IoStreamChannel, c types.IoStreamConnection, status int32, privData interface{}) {
+		func(ch types.IoStreamChannel, c types.IoStreamConnection, status int32, privData interface{}, _ bool) {
 			recvCount.Add(1)
 		})
 

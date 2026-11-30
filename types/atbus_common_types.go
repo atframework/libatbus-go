@@ -288,7 +288,13 @@ const (
 	IoStreamCallbackEventType_Max          IoStreamCallbackEventType = 5
 )
 
-type IoStreamCallbackFunc func(channel IoStreamChannel, conn IoStreamConnection, status int32, privData interface{})
+// IoStreamCallbackFunc is the callback of a stream channel event. privData is what the event
+// carries besides its status: the payload of a received event and the payload of the frame of a
+// written one, nil for the others. privDataOwned tells whether the callback may keep privData
+// once it has returned. Only a received event sets it: an owned payload has a buffer of its own
+// that the channel drops after the callback, and one that is not owned is a view into a buffer
+// the channel reuses right away, so anyone who keeps it has to copy it.
+type IoStreamCallbackFunc func(channel IoStreamChannel, conn IoStreamConnection, status int32, privData interface{}, privDataOwned bool)
 
 type IoStreamCallbackEventHandleSet struct {
 	callbacks [IoStreamCallbackEventType_Max]IoStreamCallbackFunc

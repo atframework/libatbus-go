@@ -31,7 +31,7 @@ type receivedPayload struct {
 }
 
 // startPayloadChannel listens with the default configuration and records every received
-// payload together with the ownership the callback was told about.
+// payload together with the ownership its callback was told about.
 func startPayloadChannel(t *testing.T) (addr string, received func() []receivedPayload) {
 	t.Helper()
 	var conf IoStreamConfigure
@@ -41,12 +41,8 @@ func startPayloadChannel(t *testing.T) (addr string, received func() []receivedP
 
 	var mutex sync.Mutex
 	var payloads []receivedPayload
-	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived, func(_ types.IoStreamChannel, conn types.IoStreamConnection, status int32, value any) {
+	svr.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived, func(_ types.IoStreamChannel, _ types.IoStreamConnection, status int32, value any, owned bool) {
 		payload, _ := value.([]byte)
-		owned := false
-		if streamConn, ok := conn.(*IoStreamConnection); ok {
-			owned = streamConn.IsReceivedPayloadOwned()
-		}
 		mutex.Lock()
 		payloads = append(payloads, receivedPayload{status: status, owned: owned, data: payload})
 		mutex.Unlock()
@@ -149,4 +145,37 @@ func TestIoStreamLargeFrameReadInPieces(t *testing.T) {
 		assert.Equal(t, item.owned, got[i].owned, "payload %d", i)
 		assert.True(t, bytes.Equal(item.data, got[i].data), "payload %d", i)
 	}
+}
+
+// TestIoStreamCallbackCarriesPrivDataOwned fires the callbacks directly: a received payload
+// reaches them with the ownership the read loop decided on, and every other event reports that
+// its data is not to be kept.
+func TestIoStreamCallbackCarriesPrivDataOwned(t *testing.T) {
+	var conf IoStreamConfigure
+	SetDefaultIoStreamConfigure(&conf)
+	ch := NewIoStreamChannel(context.Background(), &conf)
+	t.Cleanup(func() { ch.Close() })
+
+	type seen struct {
+		kind  IoStreamCallbackEventType
+		owned bool
+		data  string
+	}
+	var got []seen
+	for _, kind := range [...]IoStreamCallbackEventType{IoStreamCallbackEventTypeReceived, IoStreamCallbackEventTypeWritten, IoStreamCallbackEventTypeConnected} {
+		ch.GetEventHandleSet().SetCallback(kind, func(_ types.IoStreamChannel, _ types.IoStreamConnection, _ int32, value any, owned bool) {
+			data, _ := value.([]byte)
+			got = append(got, seen{kind: kind, owned: owned, data: string(data)})
+		})
+	}
+
+	payload := []byte("payload")
+	ch.fireCallbackWithData(IoStreamCallbackEventTypeReceived, nil, 0, payload, true)
+	ch.fireCallbackWithData(IoStreamCallbackEventTypeWritten, nil, 0, payload, false)
+	ch.fireCallback(IoStreamCallbackEventTypeConnected, nil, 0)
+	assert.Equal(t, []seen{
+		{IoStreamCallbackEventTypeReceived, true, "payload"},
+		{IoStreamCallbackEventTypeWritten, false, "payload"},
+		{IoStreamCallbackEventTypeConnected, false, ""},
+	}, got)
 }

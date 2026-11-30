@@ -357,23 +357,24 @@ func (n *Node) setupIoStreamCallbacks() {
 	done := n.ioStreamChannel.GetContext().Done()
 	handles := n.ioStreamChannel.GetEventHandleSet()
 	// The outgoing connection is initialized synchronously by Connection.Connect.
-	handles.SetCallback(types.IoStreamCallbackEventType_Connected, func(types.IoStreamChannel, types.IoStreamConnection, int32, interface{}) {})
+	handles.SetCallback(types.IoStreamCallbackEventType_Connected, func(types.IoStreamChannel, types.IoStreamConnection, int32, interface{}, bool) {})
 	for _, kind := range [...]types.IoStreamCallbackEventType{
 		types.IoStreamCallbackEventType_Accepted,
 		types.IoStreamCallbackEventType_Received,
 		types.IoStreamCallbackEventType_Disconnected,
 		types.IoStreamCallbackEventType_Written,
 	} {
-		handles.SetCallback(kind, func(_ types.IoStreamChannel, conn types.IoStreamConnection, result int32, privateData interface{}) {
+		handles.SetCallback(kind, func(_ types.IoStreamChannel, conn types.IoStreamConnection, result int32, privateData interface{}, privateDataOwned bool) {
 			payload, _ := privateData.([]byte)
 			event := nodeIoStreamEvent{kind: kind, conn: conn, result: result, size: len(payload)}
 			if kind == types.IoStreamCallbackEventType_Received {
-				// The stream reuses its read buffer after the callback returns, unless the
-				// payload is a large frame whose buffer it hands over.
-				if !receivedPayloadOwned(conn) {
-					event.data = bytes.Clone(payload)
-				} else {
+				// The event outlives the callback. A payload the stream hands over is kept as it
+				// is; one that is a view into its read buffer has to be copied before it returns,
+				// see types.IoStreamCallbackFunc.
+				if privateDataOwned {
 					event.data = payload
+				} else {
+					event.data = bytes.Clone(payload)
 				}
 			}
 			select {
@@ -382,15 +383,6 @@ func (n *Node) setupIoStreamCallbacks() {
 			}
 		})
 	}
-}
-
-// receivedPayloadOwned tells whether a received payload can be kept past the callback without
-// copying it, see io_stream.IoStreamConnection.IsReceivedPayloadOwned. A connection of any
-// other type keeps to the contract of the stream: the buffer is reused once the callback
-// returns.
-func receivedPayloadOwned(conn types.IoStreamConnection) bool {
-	streamConn, ok := conn.(*io_stream.IoStreamConnection)
-	return ok && streamConn.IsReceivedPayloadOwned()
 }
 
 // dispatchIoStreamEvents keeps registration, routing and disconnect callbacks on the node loop.
