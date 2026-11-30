@@ -422,6 +422,11 @@ type Node interface {
 
 	GetLogger() *utils_log.Logger
 
+	// IsDebugLogEnabled reports whether LogDebug writes an entry: the node has a logger and
+	// its level admits Debug. Hot paths ask this before they format a Debug message, so that a
+	// disabled Debug log costs no formatting.
+	IsDebugLogEnabled() bool
+
 	IsDebugMessageVerboseEnabled() bool
 
 	EnableDebugMessageVerbose()

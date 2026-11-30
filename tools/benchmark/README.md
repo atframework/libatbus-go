@@ -1,0 +1,99 @@
+# benchmark_node_stream
+
+libatbus-go 的节点层吞吐压测工具，对应 C++ libatbus 的 `benchmark_node_stream_send` / `benchmark_node_stream_recv` 及其矩阵脚本。报告格式、统计口径与 C++ 一致，两边的数字可以直接对比；压测报告见 [docs/Benchmark.md](../../docs/Benchmark.md)。
+
+一个二进制，五个子命令：
+
+| 子命令 | 作用 |
+|---|---|
+| `send` | 一个发送节点：向接收端全速发送固定包长的 data-transform 消息 |
+| `recv` | 一个接收节点：统计收到的消息，每秒采样一次 |
+| `pair` | 单对矩阵：每个“加密 × 压缩 × 包长”组合启动一对收发进程 |
+| `multinode` | 多节点矩阵：1 个接收端 + N-1 个发送端，星型连接 |
+| `report` | 汇总结果目录，输出 CSV、Markdown 表格和 SVG 图表 |
+
+## 构建
+
+```bash
+# 在被测机上
+go build -o benchmark_node_stream ./tools/benchmark
+
+# 交叉编译（例如在 Windows 上为 Linux 构建，目标机不需要 Go）
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
+  -ldflags "-X main.buildRevision=$(git rev-parse --short HEAD)" \
+  -o benchmark_node_stream ./tools/benchmark
+```
+
+工具只依赖 libatbus-go 自身的依赖，纯 Go，没有 cgo。
+
+## 运行
+
+```bash
+BIN=./benchmark_node_stream
+
+# 单对基线：22 种组合 × 5 种包长，每组 15 秒
+$BIN pair -out results/linux_pair -duration 15s -address ipv4://127.0.0.1:15100
+
+# 多节点互联：2 / 10 / 100 / 1000 节点 × 20 种组合 × 6 种包长，每组 10 秒
+$BIN multinode -out results/linux_multi -duration 10s -port-base 15000 -pin
+
+# 汇总；-pair / -multinode 可重复，前两个 -pair 目录会生成对比表
+$BIN report -out report -pair results/linux_pair=linux -pair results/before_pair=before \
+  -pair results/after_pair=after -multinode results/linux_multi
+```
+
+常用的筛选与调节选项（`$BIN <子命令> -h` 查看全部）：
+
+| 选项 | 说明 |
+|---|---|
+| `-combos` | `all`，或 `crypto\|compression` 键的逗号列表，例如 `"none\|none,aes-128-gcm\|zstd"` |
+| `-sizes` | 逗号分隔的包长（字节） |
+| `-nodes` | 多节点的节点数列表 |
+| `-send-buffer` | 发送端模拟的发送缓冲区上限（字节），0 为默认 8 MB |
+| `-env` | 传给每个子进程的额外环境变量，例如 `"GOGC=800"` |
+| `-cpu` | 角色进程绑定的 CPU（仅 Linux），可以是一个（`0`）、一个范围（`0-3`）或列表（`0,2,4-7`） |
+| `-pin single-core`（`pair`） | 收发进程各绑一个 CPU 并设 `GOMAXPROCS=1`，用于和 C++ 的单线程事件循环对比 |
+| `-pin`（`multinode`） | 接收端独占 `-recv-cpus`（默认 `0-3`，`GOMAXPROCS` 取其个数），发送端轮流使用 `-send-cpus`（默认 `4-11`，`GOMAXPROCS=1`） |
+| `-min-avail-mb` | 多节点的内存保护：系统可用内存低于这个值时停掉该组的发送端（默认 512） |
+| `-address` / `-send-address` | 接收端 / 发送端的监听地址；TCP 默认发送端用接收端端口加一，Unix socket 两者都要给 |
+| `-force` | 重跑已经完成的组合；默认跳过结果完整的组合，矩阵可以中断后续跑 |
+| `-rerate`（`multinode`） | 不运行：按当前规则对 `-out` 里已有的结果重新评级，重写各组的 `facts.json`（评级规则修正后用） |
+
+多节点的端口段必须低于内核临时端口范围（`/proc/sys/net/ipv4/ip_local_port_range`），否则发送端监听的端口会被出站连接占用；工具会检查并拒绝。
+
+## 统计口径
+
+- **QPS 与吞吐量**只看接收端样本。单对基线丢弃前 2 秒预热以及空闲、不完整的样本（低于峰值 20% 或间隔不足 0.2 秒），其余样本按实际覆盖时长取加权中位数；多节点取达到峰值 80% 的样本作为稳定阶段。
+- **尾部样本不计入。** 发送端停止后接收端只是在清空积压，而且独占全部 CPU，每秒计数会高于稳定阶段。接收端记下首个连接关闭的时刻，跨过这个时刻的样本标为 `tail`，两条规则都不使用它们。
+- **CPU 占比**是整个进程的 user + system 时间占比，以单核为 100%。Go 的节点由 I/O 协程和节点循环多个线程协作，收发两端的占用都可能超过 100%。
+- **吞吐量**按应用层原始负载字节计，`1 KB = 1024 B`。
+- 多节点的一组只有在接收端和全部发送端都写了报告、稳定阶段不少于 3 秒、稳定阶段开始后接收端没有停滞（没有低于峰值 20% 的样本）、可用内存没有低于 `-min-avail-mb` 时才计入。停滞出现在上千个发送端超订几个核的 zstd、zlib 负载上：接收端有几秒几乎收不到数据，发送端退出后积压才到达，这样的运行不代表稳态。
+
+## 实现上需要知道的几点
+
+- **等待事件而不是轮询。** libatbus-go 没有阻塞的 `poll()`。两个角色都在 io_stream 连接上注册连接级回调，I/O 协程把事件入队后唤醒节点循环；轮询会在空闲时烧满一个核，固定睡眠则会拖慢每一条消息。
+- **发送端用“在途消息数”模拟字节上限。** Go 版通道按帧数（1024）限制发送队列，`SendBufferSize` 不参与限流，300 KB 的消息会让发送端在用户态压住 300 MB 才收到 `BUFF_LIMIT`。工具按 `-send-buffer` 折算出在途上限，在它处停下等待写入完成通知，效果等同于 C++ 的字节上限。
+- **多节点的接收端 backlog 要按 `2N + 512` 给。** libatbus-go 用 `BackLog` 限制握手中的连接数，每个发送端有 ctrl 和 data 两条连接；C++ 的 `N + 128` 不够用。
+- **多节点要绑核。** 压缩类负载的发送端是 CPU 密集的，几百个不绑核的发送端会把接收端饿着，测出来的是调度的结果。`-pin` 把接收端和发送端分在两组 CPU 上。
+- **发送端先注册并在 gate 文件前等待**，全部就绪后同时开始发送，避免先到的发送端被接收端的建连拖慢。
+- **收尾时保留 300 ms 继续处理事件。** 带着 ping/pong 等未读数据关闭 socket 会让内核发 RST，接收端尚未读走的尾部数据会丢失。
+
+## 输出
+
+每个组合一个目录（`<crypto>__<compression>__<size>`，多节点带 `n<nodes>__` 前缀），内含：
+
+| 文件 | 内容 |
+|---|---|
+| `recv.json` / `send.json` | 两个角色的报告：配置、协商结果、总量、CPU、峰值内存、Go 运行时（GC 次数、GC CPU 时间）、逐秒样本 |
+| `facts.json` | 运行器看到的事实：退出码、耗时、可用内存下限、绑核情况、是否计入统计及原因 |
+| `*.log` | 进程输出（`-quiet` 下只有错误） |
+
+`report` 子命令在输出目录生成 `summary.<label>.csv`、`multi_summary.<label>.csv`、`pair_<label>.md`、`multinode_<label>.md`、`compare_<a>_vs_<b>.md` 和 SVG 图表；未计入统计的运行列在 `*_invalid.md`。
+
+## 测试
+
+```bash
+go test ./tools/benchmark/
+```
+
+覆盖负载生成器（与 C++ 的压缩率对照）、稳态统计（含尾部样本和停滞规则）、矩阵枚举、CPU 列表解析、多节点结果的重新评级，以及在进程内跑一对收发节点的端到端用例。

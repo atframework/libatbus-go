@@ -368,8 +368,13 @@ func (n *Node) setupIoStreamCallbacks() {
 			payload, _ := privateData.([]byte)
 			event := nodeIoStreamEvent{kind: kind, conn: conn, result: result, size: len(payload)}
 			if kind == types.IoStreamCallbackEventType_Received {
-				// The stream reuses its read buffer after the callback returns.
-				event.data = bytes.Clone(payload)
+				// The stream reuses its read buffer after the callback returns, unless the
+				// payload is a large frame whose buffer it hands over.
+				if !receivedPayloadOwned(conn) {
+					event.data = bytes.Clone(payload)
+				} else {
+					event.data = payload
+				}
 			}
 			select {
 			case events <- event:
@@ -377,6 +382,15 @@ func (n *Node) setupIoStreamCallbacks() {
 			}
 		})
 	}
+}
+
+// receivedPayloadOwned tells whether a received payload can be kept past the callback without
+// copying it, see io_stream.IoStreamConnection.IsReceivedPayloadOwned. A connection of any
+// other type keeps to the contract of the stream: the buffer is reused once the callback
+// returns.
+func receivedPayloadOwned(conn types.IoStreamConnection) bool {
+	streamConn, ok := conn.(*io_stream.IoStreamConnection)
+	return ok && streamConn.IsReceivedPayloadOwned()
 }
 
 // dispatchIoStreamEvents keeps registration, routing and disconnect callbacks on the node loop.
@@ -518,8 +532,11 @@ func (n *Node) onIoStreamWritten(ioConn types.IoStreamConnection, status int32, 
 		conn.statistic.PushSuccessSize += uint64(payloadSize)
 	}
 
-	n.LogDebug(ep, conn, nil,
-		fmt.Sprintf("write data(%d bytes) to %s success", payloadSize, connAddr))
+	// This runs once per written frame; format the entry only when it is written.
+	if n.IsDebugLogEnabled() {
+		n.LogDebug(ep, conn, nil,
+			fmt.Sprintf("write data(%d bytes) to %s success", payloadSize, connAddr))
+	}
 }
 
 func (n *Node) ReloadCrypto(cryptoKeyExchangeType protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE,
@@ -1163,7 +1180,9 @@ func (n *Node) Listen(address string) error_code.ErrorType {
 	// 记录监听地址
 	n.self.AddListenAddress(conn.GetAddress().GetAddress())
 
-	n.LogDebug(n.self, conn, nil, fmt.Sprintf("listen to %s success", address))
+	if n.IsDebugLogEnabled() {
+		n.LogDebug(n.self, conn, nil, fmt.Sprintf("listen to %s success", address))
+	}
 
 	return error_code.EN_ATBUS_ERR_SUCCESS
 }
@@ -1193,7 +1212,9 @@ func (n *Node) Connect(address string) error_code.ErrorType {
 		return ret
 	}
 
-	n.LogDebug(nil, conn, nil, fmt.Sprintf("connect to %s success", address))
+	if n.IsDebugLogEnabled() {
+		n.LogDebug(nil, conn, nil, fmt.Sprintf("connect to %s success", address))
+	}
 
 	return error_code.EN_ATBUS_ERR_SUCCESS
 }
@@ -1226,7 +1247,9 @@ func (n *Node) ConnectWithEndpoint(address string, ep types.Endpoint) error_code
 		return ret
 	}
 
-	n.LogDebug(nil, conn, nil, fmt.Sprintf("connect to %s and bind to a endpoint %d success", address, ep.GetId()))
+	if n.IsDebugLogEnabled() {
+		n.LogDebug(nil, conn, nil, fmt.Sprintf("connect to %s and bind to a endpoint %d success", address, ep.GetId()))
+	}
 
 	return error_code.EN_ATBUS_ERR_SUCCESS
 }
@@ -2396,6 +2419,20 @@ func (n *Node) DisableDebugMessageVerbose() {
 	n.loggerEnableDebugMessageVerbose = false
 }
 
+// IsDebugLogEnabled reports whether LogDebug writes an entry: the node has a logger and its
+// level admits Debug.
+//
+// The message text of a Debug entry is built by the caller, so a hot path asks this first and
+// skips the formatting when the entry would be dropped anyway.
+func (n *Node) IsDebugLogEnabled() bool {
+	if n == nil {
+		return false
+	}
+
+	logger := n.GetLogger()
+	return logger != nil && logger.Enabled(n.GetContext(), slog.LevelDebug)
+}
+
 func (n *Node) AddEndpointGcList(ep types.Endpoint) {
 	if n == nil {
 		return
@@ -3203,15 +3240,11 @@ func (n *Node) removeConnectionTimer(conn *Connection, reset bool) bool {
 }
 
 func (n *Node) LogDebug(ep types.Endpoint, conn types.Connection, m *types.Message, msg string, args ...any) {
+	if !n.IsDebugLogEnabled() {
+		return
+	}
+
 	logger := n.GetLogger()
-	if logger == nil {
-		return
-	}
-
-	if !logger.Enabled(n.GetContext(), slog.LevelDebug) {
-		return
-	}
-
 	nodeId := uint64(n.GetId())
 	epId := uint64(0)
 	if !lu.IsNil(ep) {

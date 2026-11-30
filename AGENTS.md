@@ -63,9 +63,11 @@ libatbus-go/
 │   ├── atbus_common_types.go    # Shared constants and types
 │   └── channel_address.go       # Channel address types
 ├── tools/                       # Utilities
+│   ├── benchmark/               # Throughput benchmark: send / recv / pair / multinode / report
 │   ├── check_cpp_test_coverage.py  # Compare C++ cases, fixtures and Go test results
 │   ├── cpp_test_cases.tsv          # C++ cases and their Go tests
 │   └── testdata_sync_custom_cmd/   # Cross-language test vector sync tool
+├── docs/                        # Benchmark report (Benchmark.md) and its archived data (benchmark/<date>/)
 └── Plan.md                      # Functional completion plan (Chinese)
 ```
 
@@ -233,3 +235,10 @@ Detailed operational playbooks are in `.agents/skills/` (cross-client [Agent Ski
 | Testing | `.agents/skills/testing/SKILL.md` | Run and write tests, cross-language vectors, concurrency testing |
 | Protocol & Crypto | `.agents/skills/protocol-crypto/SKILL.md` | ECDH handshake, encryption/compression, message framing, access token auth |
 | Architecture | `.agents/skills/architecture/SKILL.md` | Module structure, concurrency model, C++ parity patterns |
+
+## Performance
+
+- Benchmark tool: `tools/benchmark/` — build, run and rating rules in [tools/benchmark/README.md](tools/benchmark/README.md); `go test ./tools/benchmark/` covers the tool itself.
+- Results and analysis: [docs/Benchmark.md](docs/Benchmark.md), archived data under `docs/benchmark/<date>/`.
+- Hot paths format a Debug entry only after `Node.IsDebugLogEnabled()` says it is written; the entry itself stays. Info, Warn and Error entries are not guarded: business loggers run at Info or above.
+- A received callback is told by the `privDataOwned` parameter of `IoStreamCallbackFunc` whether it may keep `privData`: payloads above `io_stream.DataSmallSize` own their buffer, smaller ones are views into the reused read buffer and have to be copied by anyone who keeps them. The flag belongs to that one callback, it is not stored on the connection.

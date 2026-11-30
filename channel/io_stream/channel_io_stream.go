@@ -389,43 +389,21 @@ func (c *IoStreamChannel) readLoop(conn *IoStreamConnection) {
 			return
 		}
 
-		// Set read deadline based on context
-		if deadline, ok := c.ctx.Deadline(); ok {
-			conn.conn.SetReadDeadline(deadline)
-		}
-
-		n, err := conn.conn.Read(readBuf)
-		if err != nil {
-			if errors.Is(err, io.EOF) || isPeerReset(err) {
-				if !c.closed.Load() && conn.GetStatus() == IoStreamConnectionStatusConnected {
-					conn.peerClosed.Store(true)
-				}
+		if conn.readLargeFrame != nil {
+			// Phase 2 (body): the rest of a large frame goes straight into its buffer.
+			if !c.readLargeFrameRest(conn) {
 				return
 			}
-			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
-				// Timeout, check context and continue
-				select {
-				case <-c.ctx.Done():
-					return
-				default:
-					egainCount := atomic.AddUint64(&conn.readEgainCount, 1)
-					atomic.AddUint64(&c.statisticReadNetEgainCount, 1)
-					if egainCount > c.conf.MaxReadNetEgainCount {
-						return
-					}
-					continue
-				}
-			}
-			// Other error, disconnect
-			return
-		}
-
-		if n == 0 {
 			continue
 		}
 
-		// Reset consecutive EAGAIN/timeout counter on successful read (matches C++ io_stream_on_recv_read_fn)
-		atomic.StoreUint64(&conn.readEgainCount, 0)
+		n, running := c.read(conn, readBuf)
+		if !running {
+			return
+		}
+		if n == 0 {
+			continue
+		}
 
 		isFree := false
 		incoming := readBuf[:n]
@@ -484,6 +462,76 @@ func (c *IoStreamChannel) readLoop(conn *IoStreamConnection) {
 	}
 }
 
+// read fills buf from the connection and handles the errors of the read loop. It returns how
+// many bytes were read and false when the read loop has to stop.
+func (c *IoStreamChannel) read(conn *IoStreamConnection, buf []byte) (int, bool) {
+	// Set read deadline based on context
+	if deadline, ok := c.ctx.Deadline(); ok {
+		conn.conn.SetReadDeadline(deadline)
+	}
+
+	n, err := conn.conn.Read(buf)
+	if err != nil {
+		if errors.Is(err, io.EOF) || isPeerReset(err) {
+			if !c.closed.Load() && conn.GetStatus() == IoStreamConnectionStatusConnected {
+				conn.peerClosed.Store(true)
+			}
+			return 0, false
+		}
+		if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+			// Timeout, check context and continue
+			select {
+			case <-c.ctx.Done():
+				return 0, false
+			default:
+				egainCount := atomic.AddUint64(&conn.readEgainCount, 1)
+				atomic.AddUint64(&c.statisticReadNetEgainCount, 1)
+				if egainCount > c.conf.MaxReadNetEgainCount {
+					return 0, false
+				}
+			}
+			return 0, true
+		}
+		// Other error, disconnect
+		return 0, false
+	}
+
+	if n > 0 {
+		// Reset consecutive EAGAIN/timeout counter on successful read (matches C++ io_stream_on_recv_read_fn)
+		atomic.StoreUint64(&conn.readEgainCount, 0)
+	}
+	return n, true
+}
+
+// readLargeFrameRest reads the rest of the large frame in progress into its own buffer and
+// hands the frame over once it is complete. The bytes do not pass through the read buffer:
+// that would cost a copy of every byte of the frame. It returns false when the read loop has
+// to stop.
+func (c *IoStreamChannel) readLargeFrameRest(conn *IoStreamConnection) bool {
+	lf := conn.readLargeFrame
+	end := HashSize + lf.msgLen
+	if cap(lf.buffer) >= end {
+		lf.buffer = lf.buffer[:end]
+	} else {
+		// An oversized frame gets its buffer in bounded steps as its bytes arrive.
+		grow := min(end, len(lf.buffer)+DefaultReadBufferSize)
+		lf.buffer = append(lf.buffer, make([]byte, grow-len(lf.buffer))...)
+	}
+
+	n, running := c.read(conn, lf.buffer[lf.writePos:])
+	if !running {
+		return false
+	}
+	lf.writePos += n
+	if lf.writePos >= end {
+		if c.processCompleteLargeFrame(conn) {
+			return false
+		}
+		conn.readLargeFrame = nil
+	}
+	return true
+}
+
 // processReadHeadFrames parses complete frames from the per-connection static head buffer.
 // Small frames (total framed size <= DataSmallSize) are dispatched directly from the head
 // buffer. When a large frame header is detected (payload won't fit in the head buffer),
@@ -515,7 +563,7 @@ func (c *IoStreamChannel) processReadHeadFrames(conn *IoStreamConnection) bool {
 			payload := conn.readHead.buffer[payloadStart : payloadStart+int(msgLen)]
 
 			expectedHash := binary.LittleEndian.Uint32(conn.readHead.buffer[buffStart:])
-			if c.deliverFrame(conn, expectedHash, payload) {
+			if c.deliverFrame(conn, expectedHash, payload, false) {
 				isFree = true
 			}
 
@@ -531,7 +579,7 @@ func (c *IoStreamChannel) processReadHeadFrames(conn *IoStreamConnection) bool {
 			if c.conf.ReceiveBufferMaxSize > 0 && uint64(largeBufSize) > c.conf.ReceiveBufferMaxSize {
 				atomic.AddUint64(&conn.checkBlockSizeFailedCount, 1)
 				atomic.AddUint64(&c.statisticCheckBlockSizeFailedCount, 1)
-				c.fireCallbackWithData(IoStreamCallbackEventTypeReceived, conn, int32(error_code.EN_ATBUS_ERR_INVALID_SIZE), conn.readHead.buffer[buffStart:buffStart+buffLeftLen])
+				c.fireReceived(conn, int32(error_code.EN_ATBUS_ERR_INVALID_SIZE), conn.readHead.buffer[buffStart:buffStart+buffLeftLen], false)
 				return true
 			}
 			remainingPayloadBytes := buffLeftLen - HashSize - vintSize
@@ -581,10 +629,10 @@ func (c *IoStreamChannel) processCompleteLargeFrame(conn *IoStreamConnection) bo
 		return false
 	}
 
-	return c.deliverFrame(conn, binary.LittleEndian.Uint32(lf.buffer[:HashSize]), lf.buffer[HashSize:HashSize+lf.msgLen])
+	return c.deliverFrame(conn, binary.LittleEndian.Uint32(lf.buffer[:HashSize]), lf.buffer[HashSize:HashSize+lf.msgLen], true)
 }
 
-func (c *IoStreamChannel) deliverFrame(conn *IoStreamConnection, expectedHash uint32, payload []byte) bool {
+func (c *IoStreamChannel) deliverFrame(conn *IoStreamConnection, expectedHash uint32, payload []byte, owned bool) bool {
 	actualHash := CalculateHash(payload)
 
 	if actualHash != expectedHash {
@@ -599,13 +647,20 @@ func (c *IoStreamChannel) deliverFrame(conn *IoStreamConnection, expectedHash ui
 	if c.conf.ReceiveBufferLimitSize > 0 && uint64(len(payload)) > c.conf.ReceiveBufferLimitSize {
 		count := atomic.AddUint64(&conn.checkBlockSizeFailedCount, 1)
 		atomic.AddUint64(&c.statisticCheckBlockSizeFailedCount, 1)
-		c.fireCallbackWithData(IoStreamCallbackEventTypeReceived, conn, int32(error_code.EN_ATBUS_ERR_INVALID_SIZE), payload)
+		c.fireReceived(conn, int32(error_code.EN_ATBUS_ERR_INVALID_SIZE), payload, owned)
 		return count > c.conf.MaxReadCheckBlockSizeFailedCount
 	}
 
 	// Fire received callback
-	c.fireCallbackWithData(IoStreamCallbackEventTypeReceived, conn, 0, payload)
+	c.fireReceived(conn, 0, payload, owned)
 	return false
+}
+
+// fireReceived invokes the received callbacks and records, for the time they run, whether the
+// payload owns its buffer; see IoStreamConnection.IsReceivedPayloadOwned.
+func (c *IoStreamChannel) fireReceived(conn *IoStreamConnection, status int32, payload []byte, owned bool) {
+	conn.payloadOwned = owned
+	c.fireCallbackWithData(IoStreamCallbackEventTypeReceived, conn, status, payload)
 }
 
 // writeLoop handles writing data to a connection.
@@ -722,18 +777,20 @@ func (c *IoStreamChannel) collectSmallWrites(conn *IoStreamConnection, first []b
 func (c *IoStreamChannel) writeMergedFramesAndNotify(conn *IoStreamConnection, frames [][]byte) bool {
 	conn.SetFlag(IoStreamConnectionFlagWriting, true)
 
-	// Calculate total size and merge into one buffer
+	// Merge into the scratch buffer of the connection: it is grown once and reused since.
 	totalSize := 0
 	for _, f := range frames {
 		totalSize += len(f)
 	}
 
-	merged := make([]byte, totalSize)
-	pos := 0
-	for _, f := range frames {
-		copy(merged[pos:], f)
-		pos += len(f)
+	merged := conn.writeMergeBuf[:0]
+	if cap(merged) < totalSize {
+		merged = make([]byte, 0, totalSize)
 	}
+	for _, f := range frames {
+		merged = append(merged, f...)
+	}
+	conn.writeMergeBuf = merged[:0]
 
 	// Write merged buffer in one syscall
 	written := 0

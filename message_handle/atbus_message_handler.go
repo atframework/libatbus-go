@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"slices"
 	"strings"
@@ -357,12 +358,14 @@ func SendMessage(n types.Node, conn types.Connection, m *types.Message) error_co
 		return error_code.EN_ATBUS_ERR_INNER
 	}
 
-	usedSize := buf.Used()
-	n.LogDebug(getConnectionBinding(conn), conn, m, fmt.Sprintf(
-		"node send message(version=%v, command=%v, type=%v, sequence=%v, result_code=%v, length=%v)",
-		head.GetVersion(), GetBodyName(int(m.GetBodyType())), head.GetType(), head.GetSequence(),
-		head.GetResultCode(), usedSize,
-	))
+	// This runs once per sent message; format the entry only when it is written.
+	if n.IsDebugLogEnabled() {
+		n.LogDebug(getConnectionBinding(conn), conn, m, fmt.Sprintf(
+			"node send message(version=%v, command=%v, type=%v, sequence=%v, result_code=%v, length=%v)",
+			head.GetVersion(), GetBodyName(int(m.GetBodyType())), head.GetType(), head.GetSequence(),
+			head.GetResultCode(), buf.Used(),
+		))
+	}
 
 	return conn.Push(buf.UsedSpan())
 }
@@ -721,7 +724,11 @@ func onRecvDataTransferReq(n types.Node, conn types.Connection, m *Message, stat
 	// dispatch message
 	if fwdData.GetTo() == uint64(n.GetId()) {
 		ep := getConnectionBinding(conn)
-		n.LogDebug(ep, conn, m, "node receive data length = %v", len(fwdData.GetContent()))
+		// This runs once per received message; build the entry only when it is written.
+		if n.IsDebugLogEnabled() {
+			n.LogDebug(ep, conn, m, "node receive data length",
+				slog.Uint64("length", uint64(len(fwdData.GetContent()))))
+		}
 		n.OnReceiveData(ep, conn, m, fwdData.GetContent())
 
 		if fwdData.GetFlags()&uint32(protocol.ATBUS_FORWARD_DATA_FLAG_TYPE_FORWARD_DATA_FLAG_REQUIRE_RSP) > 0 {

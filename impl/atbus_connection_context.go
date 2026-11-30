@@ -583,6 +583,13 @@ func (cs *CryptoSession) Encrypt(plaintext []byte) ([]byte, error) {
 // EncryptWithIVAndAAD encrypts data using AEAD with a caller-provided IV/nonce and AAD.
 // This is used for cross-language compatibility where IV/AAD are carried in message headers.
 func (cs *CryptoSession) EncryptWithIVAndAAD(plaintext []byte, iv []byte, aad []byte) ([]byte, error) {
+	return cs.EncryptWithIVAndAADAppend(nil, plaintext, iv, aad)
+}
+
+// EncryptWithIVAndAADAppend is EncryptWithIVAndAAD for a caller that provides the destination:
+// the ciphertext and its tag are appended to dst. The pack path passes the output block, which
+// saves a payload-sized temporary buffer per message.
+func (cs *CryptoSession) EncryptWithIVAndAADAppend(dst, plaintext, iv, aad []byte) ([]byte, error) {
 	cs.mu.RLock()
 	defer cs.mu.RUnlock()
 
@@ -603,7 +610,7 @@ func (cs *CryptoSession) EncryptWithIVAndAAD(plaintext []byte, iv []byte, aad []
 		return nil, fmt.Errorf("%w: expected %d, got %d", ErrCryptoInvalidIVSize, nonceSize, len(iv))
 	}
 
-	return cs.aeadCipher.Seal(nil, iv, plaintext, aad), nil
+	return cs.aeadCipher.Seal(dst, iv, plaintext, aad), nil
 }
 
 // EncryptWithIV encrypts data for non-AEAD algorithms that require an IV (e.g., CBC).
@@ -1954,12 +1961,8 @@ func (cc *ConnectionContext) packMessageOrigin(m *types.Message) (*buffer.Static
 
 	bodySize := int(head.GetBodySize())
 
-	// Serialize head
-	headBytes, err := proto.Marshal(head)
-	if err != nil {
-		return nil, error_code.EN_ATBUS_ERR_PACK
-	}
-	headSize := len(headBytes)
+	// The head is written first, so its size has to be known up front for the length prefix.
+	headSize := proto.Size(head)
 
 	// Calculate vint size for head length
 	headVintSize := buffer.VintEncodedSize(uint64(headSize))
@@ -1978,19 +1981,25 @@ func (cc *ConnectionContext) packMessageOrigin(m *types.Message) (*buffer.Static
 		return nil, error_code.EN_ATBUS_ERR_PACK
 	}
 
-	// Write head
-	copy(data[headVintSize:], headBytes)
+	// The head and the body are marshaled straight into the block: marshaling them into
+	// their own buffers first would cost a copy of the body for every message.
+	marshal := proto.MarshalOptions{}
+	headBytes, err := marshal.MarshalAppend(data[headVintSize:headVintSize], head)
+	if err != nil {
+		return nil, error_code.EN_ATBUS_ERR_PACK
+	}
+	pos := headVintSize + len(headBytes)
 
 	// Write body
 	if body != nil && bodySize > 0 {
-		bodyBytes, err := proto.Marshal(body)
+		bodyBytes, err := marshal.MarshalAppend(data[pos:pos], body)
 		if err != nil {
 			return nil, error_code.EN_ATBUS_ERR_PACK
 		}
-		copy(data[headVintSize+headSize:], bodyBytes)
+		pos += len(bodyBytes)
 	}
 
-	buf.SetUsed(totalSize)
+	buf.SetUsed(pos)
 	return buf, error_code.EN_ATBUS_ERR_SUCCESS
 }
 
@@ -2036,7 +2045,11 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 		}
 	}
 
-	// Step 2: Encrypt if needed
+	// Step 2: Encrypt if needed.
+	//
+	// An AEAD cipher seals straight into the block behind the head, see below; the other
+	// ciphers encrypt into a temporary buffer first.
+	sealIntoBlock := false
 	if cryptoAlg != protocol.ATBUS_CRYPTO_ALGORITHM_TYPE_ATBUS_CRYPTO_ALGORITHM_NONE {
 		if !cc.writeCrypto.IsInitialized() || cryptoAlg != cc.writeCrypto.Algorithm {
 			return nil, error_code.EN_ATBUS_ERR_CRYPTO_ALGORITHM_NOT_MATCH
@@ -2054,12 +2067,7 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 				return nil, error_code.EN_ATBUS_ERR_CRYPTO_ENCRYPT
 			}
 			head.Crypto.Iv = iv
-
-			encrypted, err := cc.writeCrypto.EncryptWithIVAndAAD(processedBody, iv, head.Crypto.Aad)
-			if err != nil {
-				return nil, error_code.EN_ATBUS_ERR_CRYPTO_ENCRYPT
-			}
-			processedBody = encrypted
+			sealIntoBlock = true
 		} else {
 			ivSize := cryptoAlgorithmIVSize(cryptoAlg)
 			if ivSize > 0 {
@@ -2092,16 +2100,17 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 		}
 	}
 
-	// Serialize head (after setting crypto/compression info)
-	headBytes, err := proto.Marshal(head)
-	if err != nil {
-		return nil, error_code.EN_ATBUS_ERR_PACK
-	}
-	headSize := len(headBytes)
+	// The head is written first, so its size has to be known up front for the length prefix.
+	headSize := proto.Size(head)
 	headVintSize := buffer.VintEncodedSize(uint64(headSize))
 
-	// Total size: vint(head_len) + head + encrypted_body
-	totalSize := headVintSize + headSize + len(processedBody)
+	// Total size: vint(head_len) + head + encrypted_body. The tag of an AEAD cipher is
+	// appended by the seal below.
+	wireBodySize := len(processedBody)
+	if sealIntoBlock {
+		wireBodySize += cryptoAlgorithmTagSize(cryptoAlg)
+	}
+	totalSize := headVintSize + headSize + wireBodySize
 	buf := buffer.AllocateTemporaryBufferBlock(totalSize)
 	if buf == nil {
 		return nil, error_code.EN_ATBUS_ERR_MALLOC
@@ -2110,15 +2119,33 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 	data := buf.Data()
 
 	// Write head length as vint
-	buffer.WriteVint(uint64(headSize), data)
+	vintWritten := buffer.WriteVint(uint64(headSize), data)
+	if vintWritten != headVintSize {
+		return nil, error_code.EN_ATBUS_ERR_PACK
+	}
 
 	// Write head
-	copy(data[headVintSize:], headBytes)
+	headBytes, err := proto.MarshalOptions{}.MarshalAppend(data[headVintSize:headVintSize], head)
+	if err != nil {
+		return nil, error_code.EN_ATBUS_ERR_PACK
+	}
+	pos := headVintSize + len(headBytes)
 
 	// Write processed body
-	copy(data[headVintSize+headSize:], processedBody)
+	if sealIntoBlock {
+		// The ciphertext and its tag land right behind the head, without a pass through a
+		// temporary buffer.
+		sealed, err := cc.writeCrypto.EncryptWithIVAndAADAppend(data[pos:pos], processedBody, head.Crypto.Iv, head.Crypto.Aad)
+		if err != nil {
+			return nil, error_code.EN_ATBUS_ERR_CRYPTO_ENCRYPT
+		}
+		pos += len(sealed)
+	} else {
+		copy(data[pos:], processedBody)
+		pos += len(processedBody)
+	}
 
-	buf.SetUsed(headVintSize + headSize + len(processedBody))
+	buf.SetUsed(pos)
 	return buf, error_code.EN_ATBUS_ERR_SUCCESS
 }
 
