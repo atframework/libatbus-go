@@ -299,7 +299,9 @@ func recvMain(opts recvOptions) (*benchReport, error) {
 		}
 	}
 	samples := sampler.stop()
-	markTailSamples(samples, time.Unix(0, st.tailAt.Load()))
+	if ns := st.tailAt.Load(); ns != 0 {
+		markTailSamples(samples, time.Unix(0, ns))
+	}
 
 	report := newReport("recv", address, opts.nodeOptions, opts.cpu)
 	report.Listen = address

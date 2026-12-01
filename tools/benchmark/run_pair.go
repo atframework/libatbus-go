@@ -354,7 +354,7 @@ func (r *pairRunner) rate(dir string, facts pairFacts, sendErr, recvErr error) (
 	}
 	facts.RecvMsgs = recv.Totals.Msgs
 	facts.SentMsgs = send.Totals.Msgs
-	if send.Totals.Msgs > 0 {
+	if send.Totals.Msgs > 0 && recv.Totals.Msgs > 0 {
 		facts.SentOverRecv = float64(send.Totals.Msgs) / float64(recv.Totals.Msgs)
 	}
 	if send.Totals.Errors > 0 {
