@@ -37,9 +37,14 @@ $BIN pair -out results/linux_pair -duration 15s -address ipv4://127.0.0.1:15100
 # 多节点互联：2 / 10 / 100 / 1000 节点 × 20 种组合 × 6 种包长，每组 10 秒
 $BIN multinode -out results/linux_multi -duration 10s -port-base 15000 -pin
 
-# 汇总；-pair / -multinode 可重复，前两个 -pair 目录会生成对比表
-$BIN report -out report -pair results/linux_pair=linux -pair results/before_pair=before \
-  -pair results/after_pair=after -multinode results/linux_multi
+# 汇总；-pair / -multinode 可重复。每次调用生成一组对比（-compare <a>:<b>，缺省取前两个
+# -pair 目录），下面以默认 GOGC 对 GOGC=800 为例
+$BIN report -out report -pair results/linux_pair=linux -pair results/linux_gogc800=gogc800 \
+  -multinode results/linux_multi
+
+# 原始结果目录不在了：只从归档的汇总 CSV 重新出图
+$BIN report -out report -pair-csv docs/benchmark/2026-12/summary.linux.csv=linux \
+  -multi-csv docs/benchmark/2026-12/multi_summary.linux.csv=linux
 ```
 
 常用的筛选与调节选项（`$BIN <子命令> -h` 查看全部）：
@@ -58,6 +63,7 @@ $BIN report -out report -pair results/linux_pair=linux -pair results/before_pair
 | `-address` / `-send-address` | 接收端 / 发送端的监听地址；TCP 默认发送端用接收端端口加一，Unix socket 两者都要给 |
 | `-force` | 重跑已经完成的组合；默认跳过结果完整的组合，矩阵可以中断后续跑 |
 | `-rerate`（`multinode`） | 不运行：按当前规则对 `-out` 里已有的结果重新评级，重写各组的 `facts.json`（评级规则修正后用） |
+| `-pair-csv` / `-multi-csv`（`report`） | 用 `report` 之前写出的汇总 CSV 代替结果目录，`<file>[=<label>]`，可重复；只重新出图，不写 CSV 和表格 |
 
 多节点的端口段必须低于内核临时端口范围（`/proc/sys/net/ipv4/ip_local_port_range`），否则发送端监听的端口会被出站连接占用；工具会检查并拒绝。
 
@@ -90,10 +96,23 @@ $BIN report -out report -pair results/linux_pair=linux -pair results/before_pair
 
 `report` 子命令在输出目录生成 `summary.<label>.csv`、`multi_summary.<label>.csv`、`pair_<label>.md`、`multinode_<label>.md`、`compare_<a>_vs_<b>.md` 和 SVG 图表；未计入统计的运行列在 `*_invalid.md`。
 
+图表的画法：
+
+| 文件 | 内容 |
+|---|---|
+| `line-*-platforms.svg` | 各 `-pair` 目录的无加密无压缩基线画在一张图里（各平台、各配置） |
+| `line-<throughput\|qps>-<label>.svg` | 一个 `-pair` 目录的全部加密与压缩组合画在一张大图里，横轴为包长、纵轴为对数刻度；压缩算法用颜色区分，加密算法用线型和标记区分 |
+| `line-*-<a>-vs-<b>.svg` | 两个目录的对比：共同的组合画在一张大图里。同一种组合同色，加密算法用标记区分，实线是前一个目录（`-compare <a>:<b>` 的 `a`），虚线是后一个目录 |
+| `multinode-*-baseline.svg` | 多节点无加密无压缩的聚合速率随互联节点数的变化，每个包长一条线 |
+| `multinode-*-combos-n<最大节点数>.svg` | 最大节点数下全部组合画在一张大图里，横轴为包长 |
+| `multinode-*-node-count.svg` | 各组合、各包长的聚合 QPS（或吞吐量）随互联节点数的变化，每个包长一个面板，纵轴为对数刻度，取绝对值 |
+
+吞吐量的刻度按二进制单位取整（`100.0 MB/s`、`1.00 GB/s`），QPS 的刻度按十进制取整。
+
 ## 测试
 
 ```bash
 go test ./tools/benchmark/
 ```
 
-覆盖负载生成器（与 C++ 的压缩率对照）、稳态统计（含尾部样本和停滞规则）、矩阵枚举、CPU 列表解析、多节点结果的重新评级，以及在进程内跑一对收发节点的端到端用例。
+覆盖负载生成器（与 C++ 的压缩率对照）、稳态统计（含尾部样本和停滞规则）、矩阵枚举、CPU 列表解析、多节点结果的重新评级、图表的坐标轴与从汇总 CSV 出图，以及在进程内跑一对收发节点的端到端用例。

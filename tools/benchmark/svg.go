@@ -21,7 +21,7 @@ type svgSeries struct {
 	y      []float64
 	color  string
 	dash   string // stroke-dasharray, empty for a solid line
-	marker string // "", "triangle", "square" or "diamond"
+	marker string // "", "triangle", "square", "diamond", "circle" or "cross"
 }
 
 // svgChart is one chart. The horizontal axis has a tick at every value of xTicks, laid out
@@ -34,13 +34,18 @@ type svgChart struct {
 	yLabel  string
 	yFormat func(float64) string
 	yLog    bool
+	// yBinary is set when the vertical axis counts bytes: its logarithmic ticks are then 1-2-5
+	// multiples of 1024^n, which print round in the binary units of the byte rates.
+	yBinary bool
 	series  []svgSeries
 	// noLegend leaves the legend of the cell out, for a grid that shows one legend for all of
 	// its cells, see writeSVGGridLegend.
 	noLegend bool
 }
 
-// Chart palette: one color per compression algorithm, one line style per cipher.
+// Chart palette: one color per compression algorithm, one line style and one marker per cipher.
+// The marker alone tells the ciphers apart where the line style is taken by something else, see
+// the comparison charts.
 var (
 	compressionColors = map[string]string{
 		compressionNone: "#5470c6",
@@ -54,9 +59,9 @@ var (
 		"aes-128-gcm":             {"8 4", "triangle"},
 		"aes-192-gcm":             {"8 4 2 4", "square"},
 		"aes-256-gcm":             {"2 3", "diamond"},
-		"chacha20":                {"10 4 2 4", ""},
-		"chacha20-poly1305-ietf":  {"1 3", ""},
-		"xchacha20-poly1305-ietf": {"6 3 2 3", ""},
+		"chacha20":                {"10 4 2 4", "cross"},
+		"chacha20-poly1305-ietf":  {"1 3", "circle"},
+		"xchacha20-poly1305-ietf": {"6 3 2 3", "cross"},
 	}
 	// sizeColors colors the payload sizes of the multi-node charts.
 	sizeColors = []string{"#5470c6", "#91cc75", "#fac858", "#ee6666", "#73c0de", "#9a60b4", "#3ba272"}
@@ -80,31 +85,6 @@ func writeSVGChart(w io.Writer, chart svgChart, width, height int) error {
 	return nil
 }
 
-// writeSVGGrid writes charts side by side in a grid; every cell carries the title of its
-// chart and the legend of its own lines.
-func writeSVGGrid(w io.Writer, title string, charts []svgChart, cols, cellWidth, cellHeight int) error {
-	if len(charts) == 0 {
-		return fmt.Errorf("no charts to draw")
-	}
-	cols = min(max(cols, 1), len(charts))
-	rows := (len(charts) + cols - 1) / cols
-	const head = 46
-	fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="Helvetica,Arial,sans-serif" font-size="12">
-<rect width="100%%" height="100%%" fill="#ffffff"/>
-<text x="%d" y="27" text-anchor="middle" font-size="17" font-weight="bold">%s</text>
-`, cols*cellWidth, head+rows*cellHeight, cols*cellWidth, head+rows*cellHeight, cols*cellWidth/2, xmlEscape(title))
-	for i, chart := range charts {
-		fmt.Fprintf(w, `<g transform="translate(%d,%d)">`+"\n", (i%cols)*cellWidth, head+(i/cols)*cellHeight)
-		if err := writeSVGCell(w, chart, 0, 0, cellWidth, cellHeight); err != nil {
-			return err
-		}
-		fmt.Fprintln(w, `</g>`)
-	}
-	fmt.Fprintln(w, `</svg>`)
-	return nil
-}
-
 // writeSVGGridLegend writes charts side by side in a grid under one title, followed by one
 // legend for all of them. It suits a grid whose cells show the same lines, such as a panel per
 // payload size; the cells then carry no legend of their own.
@@ -113,13 +93,13 @@ func writeSVGGridLegend(w io.Writer, title string, charts []svgChart, cols, cell
 		return fmt.Errorf("no charts to draw")
 	}
 	const (
-		head         = 46
-		legendHead   = 24
-		legendColumn = 250
+		head       = 46
+		legendHead = 24
 	)
 	cols = min(max(cols, 1), len(charts))
 	rows := (len(charts) + cols - 1) / cols
 	width, plotWidth := cols*cellWidth, cols*cellWidth-96-22
+	legendColumn := legendColumnWidth(legend, 250)
 	legendRows := (len(legend) + max(plotWidth/legendColumn, 1) - 1) / max(plotWidth/legendColumn, 1)
 	height := head + rows*cellHeight + legendHead + legendRows*17 + 8
 	fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
@@ -146,13 +126,13 @@ func writeSVGCell(w io.Writer, chart svgChart, left, top, width, height int) err
 		return fmt.Errorf("chart %q has no ticks or no series", chart.title)
 	}
 	const (
-		marginLeft   = 96 // room for labels such as "953.7 MB/s"
-		marginRight  = 22
-		marginTop    = 34
-		tickRow      = 20 // the labels of the horizontal axis
-		legendRow    = 17 // one row of the legend
-		legendColumn = 132
+		marginLeft  = 96 // room for labels such as "500.0 MB/s"
+		marginRight = 22
+		marginTop   = 34
+		tickRow     = 20 // the labels of the horizontal axis
+		legendRow   = 17 // one row of the legend
 	)
+	legendColumn := legendColumnWidth(chart.series, 132)
 	legendRows := 0
 	for _, s := range chart.series {
 		if s.name != "" && !chart.noLegend {
@@ -168,11 +148,15 @@ func writeSVGCell(w io.Writer, chart svgChart, left, top, width, height int) err
 
 	lo, hi := valueRange(chart.series, chart.yLog)
 	if chart.yLog && lo > 0 {
-		lo, hi = logRange(lo, hi)
+		if chart.yBinary {
+			lo, hi = binaryLogRange(lo, hi)
+		} else {
+			lo, hi = logRange(lo, hi)
+		}
 	} else {
 		lo, hi = linearRange(lo, hi)
 	}
-	ticks := axisTicks(lo, hi, chart.yLog)
+	ticks := axisTicks(lo, hi, chart.yLog, chart.yBinary)
 	logLo, logHi := math.Log10(lo), math.Log10(hi)
 	plotLeft, plotTop := float64(left+marginLeft), float64(top+marginTop)
 	pos := func(i int, y float64) (float64, float64) {
@@ -251,21 +235,36 @@ func writeSVGCell(w io.Writer, chart svgChart, left, top, width, height int) err
 	return nil
 }
 
-// writeSVGLegend writes the names of the series with a piece of their line, wrapping at the
-// given column width.
+// legendColumnWidth is the width of a column of a legend: the piece of line, a gap and the
+// longest name, but at least minimum.
+func legendColumnWidth(series []svgSeries, minimum int) int {
+	column := minimum
+	for _, s := range series {
+		if s.name != "" {
+			column = max(column, 7*len(s.name)+36)
+		}
+	}
+	return column
+}
+
+// writeSVGLegend writes the names of the series with a piece of their line in a block of the
+// given column width. The names fill the block column by column: the series come in groups, one
+// compression algorithm after the other, and a column keeps a group together better than a row.
 func writeSVGLegend(w io.Writer, series []svgSeries, left int, top float64, width, column int) {
+	var named []svgSeries
+	for _, s := range series {
+		if s.name != "" {
+			named = append(named, s)
+		}
+	}
+	if len(named) == 0 {
+		return
+	}
 	perRow := max(width/column, 1)
-	row := 0
-	for i, s := range series {
-		if s.name == "" {
-			continue
-		}
-		x := left + (i%perRow)*column
-		y := top + float64(row)*17
-		if i%perRow == 0 && i > 0 {
-			row++
-			y = top + float64(row)*17
-		}
+	rows := (len(named) + perRow - 1) / perRow
+	for i, s := range named {
+		x := left + (i/rows)*column
+		y := top + float64(i%rows)*17
 		dash := ""
 		if s.dash != "" {
 			dash = ` stroke-dasharray="` + s.dash + `"`
@@ -285,6 +284,11 @@ func drawMarker(w io.Writer, x, y float64, shape, color string) {
 		fmt.Fprintf(w, `<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>`+"\n", x-r, y-r, 2*r, 2*r, color)
 	case "diamond":
 		fmt.Fprintf(w, `<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f" fill="%s"/>`+"\n", x, y-r, x+r, y, x, y+r, x-r, y, color)
+	case "circle":
+		fmt.Fprintf(w, `<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>`+"\n", x, y, r, color)
+	case "cross":
+		fmt.Fprintf(w, `<path d="M%.1f,%.1f L%.1f,%.1f M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2"/>`+"\n",
+			x-r, y-r, x+r, y+r, x-r, y+r, x+r, y-r, color)
 	}
 }
 
@@ -352,20 +356,58 @@ func linearRange(lo, hi float64) (float64, float64) {
 	return max(lo-0.15*(hi-lo), 0), hi + 0.08*(hi-lo)
 }
 
-// axisTicks returns the 1-2-5 ticks inside a range, for a logarithmic or a linear axis. A
-// logarithmic axis with more than four decades only labels the decades in between.
-func axisTicks(lo, hi float64, logScale bool) []float64 {
+// binaryLogRange expands a range of bytes the way logRange does, to 1-2-5 multiples of
+// powers of 1024, so that the ticks print round as KB, MB and GB.
+func binaryLogRange(lo, hi float64) (float64, float64) {
+	const factor = 1.25
+	return niceBinary(lo/factor, -1), niceBinary(hi*factor, +1)
+}
+
+// niceBinary is the 1-2-5 multiple of a power of 1024 at or below v (dir < 0) or at or above
+// v (dir > 0).
+func niceBinary(v float64, dir int) float64 {
+	scale := math.Pow(1024, math.Floor(math.Log(v)/math.Log(1024)))
+	m := v / scale
+	mantissas := []float64{1, 2, 5, 10, 20, 50, 100, 200, 500}
+	if dir < 0 {
+		for i := len(mantissas) - 1; i >= 0; i-- {
+			if m >= mantissas[i]-1e-9 {
+				return mantissas[i] * scale
+			}
+		}
+		return scale
+	}
+	for _, nice := range mantissas {
+		if m <= nice+1e-9 {
+			return nice * scale
+		}
+	}
+	return 1000 * scale
+}
+
+// axisTicks returns the ticks inside a range, for a logarithmic or a linear axis. A logarithmic
+// axis takes the 1-2-5 values per decade, or per power of 1024 when binary is set; a decimal
+// axis with more than four decades only labels the decades, a binary one with three or more
+// only every third value.
+func axisTicks(lo, hi float64, logScale, binary bool) []float64 {
 	var ticks []float64
 	if logScale {
-		first := int(math.Floor(math.Log10(lo)))
-		last := int(math.Ceil(math.Log10(hi)))
-		mantissas := []float64{1, 2, 5}
-		if last-first > 4 {
+		base, mantissas := 10.0, []float64{1, 2, 5}
+		if binary {
+			base, mantissas = 1024, []float64{1, 2, 5, 10, 20, 50, 100, 200, 500}
+		}
+		logBase := math.Log(base)
+		first := int(math.Floor(math.Log(lo) / logBase))
+		last := int(math.Ceil(math.Log(hi) / logBase))
+		switch span := last - first; {
+		case binary && span >= 3:
+			mantissas = []float64{1, 10, 100}
+		case !binary && span > 4:
 			mantissas = []float64{1}
 		}
 		for decade := first; decade <= last; decade++ {
 			for _, m := range mantissas {
-				t := m * math.Pow(10, float64(decade))
+				t := m * math.Pow(base, float64(decade))
 				if t >= lo*0.999 && t <= hi*1.001 {
 					ticks = append(ticks, t)
 				}
