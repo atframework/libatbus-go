@@ -36,6 +36,8 @@ type sendOptions struct {
 	cpu         string        // CPUs to pin the process to, such as "0" or "0-3"; empty leaves it on every CPU
 	cpuProfile  string
 	memProfile  string
+	heapDir     string // write a heap profile into this directory every heapEvery, see heapProfileSeries
+	heapEvery   time.Duration
 	jsonPath    string    // report file, empty = stdout
 	stop        *stopFlag // nil: SIGINT and SIGTERM stop the role
 }
@@ -99,6 +101,8 @@ func runSendCommand(args []string) int {
 	fs := flag.NewFlagSet("send", flag.ContinueOnError)
 	addNodeFlags(fs, &opts.nodeOptions)
 	addRoleFlags(fs, &opts.quiet, &opts.cpu, &opts.parentPID, &opts.cpuProfile, &opts.memProfile, &opts.jsonPath)
+	fs.StringVar(&opts.heapDir, "heap-profile-dir", "", "write the heap profile to this directory every -heap-profile-every seconds, as heap-<sec>.pprof")
+	fs.DurationVar(&opts.heapEvery, "heap-profile-every", 10*time.Second, "time between two heap profiles of -heap-profile-dir")
 	fs.Uint64Var(&opts.busID, "id", 200000002, "bus id of this node")
 	fs.Uint64Var(&opts.targetID, "target", 200000001, "bus id of the receiver node")
 	fs.IntVar(&opts.payloadSize, "size", 1024, "payload size in bytes")
@@ -214,7 +218,14 @@ func sendMain(opts sendOptions) (*benchReport, error) {
 	}
 
 	start := time.Now()
-	sampler := startSampler(&st.msgs, &st.bytes, "sent", opts.quiet, func(current sample) { watcher.check() })
+	heapProfiles, err := newHeapProfileSeries(opts.heapDir, opts.heapEvery)
+	if err != nil {
+		return nil, err
+	}
+	sampler := startSampler(&st.msgs, &st.bytes, "sent", opts.quiet, func(current sample) {
+		watcher.check()
+		heapProfiles.write(current.Sec)
+	})
 	run := &senderRun{opts: opts, node: node, peer: peer, target: target, payload: payload, st: st, stop: stop, watcher: watcher}
 	run.flood(start)
 	run.drain()

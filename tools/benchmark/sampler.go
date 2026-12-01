@@ -10,13 +10,15 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"runtime/metrics"
 	"sync"
 	"sync/atomic"
 	"time"
 )
 
 // sample is one tick of a run. The field names are shared with the reports of the C++ tools;
-// gc_count and heap_inuse_kb are additions of the Go tools.
+// the gc_* and heap_* fields are additions of the Go tools that tell a leak (the live heap
+// keeps growing) from a heap that is merely large between two collections.
 type sample struct {
 	Sec         int     `json:"sec"`
 	Msgs        uint64  `json:"msgs"`
@@ -27,6 +29,21 @@ type sample struct {
 	Interval    float64 `json:"interval"`    // real seconds the tick covers
 	GCCount     uint32  `json:"gc_count"`    // completed GC cycles during the tick
 	HeapInuseKB int64   `json:"heap_inuse_kb"`
+	// HeapAllocKB counts the allocated heap objects, the garbage of the moment included;
+	// HeapLiveKB the objects that survived the last collection and NextGCKB the heap size the
+	// next collection waits for. HeapSysKB is what the runtime holds for the heap and
+	// HeapReleasedKB the part of it given back to the OS.
+	HeapAllocKB    int64 `json:"heap_alloc_kb,omitempty"`
+	HeapLiveKB     int64 `json:"heap_live_kb,omitempty"`
+	NextGCKB       int64 `json:"next_gc_kb,omitempty"`
+	HeapSysKB      int64 `json:"heap_sys_kb,omitempty"`
+	HeapReleasedKB int64 `json:"heap_released_kb,omitempty"`
+	StackInuseKB   int64 `json:"stack_inuse_kb,omitempty"`
+	HeapObjects    int64 `json:"heap_objects,omitempty"`
+	Goroutines     int64 `json:"goroutines,omitempty"`
+	// PrivateKB is the resident memory the process shares with no other; with many equal
+	// processes it is the part that adds up, where the RSS would count the shared pages again.
+	PrivateKB int64 `json:"private_kb,omitempty"`
 	// Tail is set on a sample that overlaps the time after the first connection of the
 	// senders closed: the receiver then drains what they left behind.
 	Tail    bool      `json:"tail,omitempty"`
@@ -46,6 +63,7 @@ type sampler struct {
 	doneCh   chan struct{}
 	interval time.Duration
 
+	liveHeap      []metrics.Sample // "/gc/heap/live:bytes": the heap that survived the last collection
 	mu            sync.Mutex
 	samples       []sample
 	sec           int
@@ -68,6 +86,7 @@ func startSampler(msgs, bytes *atomic.Uint64, label string, quiet bool, onSample
 		interval:      time.Second,
 		lastCPU:       readProcTimes().total(),
 		intervalStart: time.Now(),
+		liveHeap:      []metrics.Sample{{Name: "/gc/heap/live:bytes"}},
 	}
 	go s.loop()
 	return s
@@ -93,6 +112,7 @@ func (s *sampler) tick() {
 	interval := now.Sub(s.intervalStart).Seconds()
 	times := readProcTimes()
 	peak, currentRSS := readProcMemory()
+	private := readProcPrivate()
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 	msgs, bytes := s.msgs.Load(), s.bytes.Load()
@@ -109,6 +129,16 @@ func (s *sampler) tick() {
 		GCCount:     mem.NumGC - s.lastGC,
 		HeapInuseKB: int64(mem.HeapInuse >> 10),
 	}
+	metrics.Read(s.liveHeap)
+	current.HeapAllocKB = int64(mem.HeapAlloc >> 10)
+	current.HeapLiveKB = int64(s.liveHeap[0].Value.Uint64() >> 10)
+	current.NextGCKB = int64(mem.NextGC >> 10)
+	current.HeapSysKB = int64(mem.HeapSys >> 10)
+	current.HeapReleasedKB = int64(mem.HeapReleased >> 10)
+	current.StackInuseKB = int64(mem.StackInuse >> 10)
+	current.HeapObjects = int64(mem.HeapObjects)
+	current.Goroutines = int64(runtime.NumGoroutine())
+	current.PrivateKB = int64(private >> 10)
 	s.lastMsgs, s.lastBytes, s.lastCPU, s.lastGC = msgs, bytes, times.total(), mem.NumGC
 	s.intervalStart = now
 

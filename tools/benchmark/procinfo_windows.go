@@ -17,7 +17,7 @@ var (
 	procGetProcessMemoryInfoProc = kernel32.NewProc("K32GetProcessMemoryInfo")
 )
 
-// processMemoryCounters mirrors PROCESS_MEMORY_COUNTERS.
+// processMemoryCounters mirrors PROCESS_MEMORY_COUNTERS_EX.
 type processMemoryCounters struct {
 	Size                       uint32
 	PageFaultCount             uint32
@@ -29,6 +29,7 @@ type processMemoryCounters struct {
 	QuotaNonPagedPoolUsage     uintptr
 	PagefileUsage              uintptr
 	PeakPagefileUsage          uintptr
+	PrivateUsage               uintptr
 }
 
 func readProcTimes() procTimes {
@@ -61,4 +62,19 @@ func readProcMemory() (peak, current uint64) {
 		return 0, 0
 	}
 	return uint64(counters.PeakWorkingSetSize), uint64(counters.WorkingSetSize)
+}
+
+// readProcPrivate returns the committed memory of the process that no other process shares
+// (PrivateUsage), in bytes.
+func readProcPrivate() uint64 {
+	handle, err := syscall.GetCurrentProcess()
+	if err != nil {
+		return 0
+	}
+	counters := processMemoryCounters{Size: uint32(unsafe.Sizeof(processMemoryCounters{}))}
+	ret, _, _ := procGetProcessMemoryInfoProc.Call(uintptr(handle), uintptr(unsafe.Pointer(&counters)), uintptr(counters.Size))
+	if ret == 0 {
+		return 0
+	}
+	return uint64(counters.PrivateUsage)
 }

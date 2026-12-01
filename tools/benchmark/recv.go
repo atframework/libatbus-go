@@ -35,6 +35,9 @@ type recvOptions struct {
 	cpu         string        // CPUs to pin the process to, such as "0" or "0-3"; empty leaves it on every CPU
 	cpuProfile  string        // write a CPU profile to this file
 	memProfile  string        // write a heap profile to this file
+	heapDir     string        // write a heap profile into this directory every heapEvery, see heapProfileSeries
+	heapEvery   time.Duration // seconds between two of those heap profiles
+	stayOpen    bool          // keep listening after the last connection closed; -idle-exit ends the run
 	jsonPath    string        // report file, empty = stdout
 	stop        *stopFlag     // nil: SIGINT and SIGTERM stop the role
 }
@@ -129,8 +132,8 @@ func (st *recvState) onCloseConnection(_ types.Node, _ types.Endpoint, conn type
 		st.tailAt.CompareAndSwap(0, time.Now().UnixNano())
 	}
 	// The ctrl/data pair means atbus opens and closes several connections; the run only ends
-	// when every connection is gone.
-	if len(st.live) == 0 && st.connectionsSeen > 0 {
+	// when every connection is gone, unless the receiver waits for more senders.
+	if len(st.live) == 0 && st.connectionsSeen > 0 && !st.opts.stayOpen {
 		st.done.Store(true)
 	}
 	return error_code.EN_ATBUS_ERR_SUCCESS
@@ -180,6 +183,9 @@ func runRecvCommand(args []string) int {
 	fs.DurationVar(&opts.idleExit, "idle-exit", 10*time.Second, "exit once the stream has been idle this long")
 	fs.DurationVar(&opts.maxRuntime, "max-runtime", 0, "exit after this duration whatever happened")
 	fs.StringVar(&opts.readyFile, "ready-file", "", "create this file once every address listens")
+	fs.StringVar(&opts.heapDir, "heap-profile-dir", "", "write the heap profile to this directory every -heap-profile-every seconds, as heap-<sec>.pprof")
+	fs.DurationVar(&opts.heapEvery, "heap-profile-every", 10*time.Second, "time between two heap profiles of -heap-profile-dir")
+	fs.BoolVar(&opts.stayOpen, "stay-open", false, "keep listening after the last connection closed and end the run on -idle-exit; for connect/send/disconnect rounds")
 	fs.StringVar(&listen, "listen", "", "listen address, several are separated by commas")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "usage: benchmark_node_stream recv -listen <addr>[,<addr>...] [-id <bus id>] [options]")
@@ -272,8 +278,13 @@ func recvMain(opts recvOptions) (*benchReport, error) {
 
 	start := time.Now()
 	watcher := newParentWatcher(opts.parentPID, stop)
+	heapProfiles, err := newHeapProfileSeries(opts.heapDir, opts.heapEvery)
+	if err != nil {
+		return nil, err
+	}
 	sampler := startSampler(&st.msgs, &st.bytes, "recv", opts.quiet, func(current sample) {
 		watcher.check()
+		heapProfiles.write(current.Sec)
 		// Safety exit: stop once the stream of messages has been idle for idleExit seconds, so
 		// a lost sender cannot keep the receiver running forever.
 		if st.msgs.Load() == 0 {

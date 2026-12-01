@@ -1,6 +1,7 @@
 // Copyright 2026 atframework
 //
-// Process resource counters behind the per-second samples: CPU time and resident memory.
+// Process resource counters behind the per-second samples: CPU time, resident memory and the
+// private memory of the process.
 
 package main
 

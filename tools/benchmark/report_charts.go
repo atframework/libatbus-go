@@ -178,8 +178,8 @@ func drawPairCharts(outDir, label string, runs []pairRun) error {
 			series = append(series, seriesOfPair(runs, c, sizes, m))
 		}
 		if err := writeChart(filepath.Join(outDir, fmt.Sprintf("line-%s-%s.svg", m.file, label)),
-			fmt.Sprintf("%s 单对基线：各加密与压缩组合的%s（1 发 1 收）", label, m.name),
-			m.sizeAxis(fmt.Sprintf("%s 单对基线：各加密与压缩组合的%s", label, m.name), ticks, tickLabels, series),
+			fmt.Sprintf("%s 单节点对基线：各加密与压缩组合的%s（1 发 1 收）", label, m.name),
+			m.sizeAxis(fmt.Sprintf("%s 单节点对基线：各加密与压缩组合的%s", label, m.name), ticks, tickLabels, series),
 			bigChartWidth, bigChartHeight); err != nil {
 			return err
 		}
@@ -222,9 +222,9 @@ func drawComparisonCharts(outDir, beforeLabel, afterLabel string, before, after 
 				comparisonSeries(afterLabel, comparisonDash, seriesOfPair(after, c, sizes, m)))
 		}
 		if err := writeChart(filepath.Join(outDir, fmt.Sprintf("line-%s-%s-vs-%s.svg", m.file, beforeLabel, afterLabel)),
-			fmt.Sprintf("%s 与 %s 的单对基线%s对比（各加密与压缩组合）", beforeLabel, afterLabel, m.name),
+			fmt.Sprintf("%s 与 %s 的单节点对基线%s对比（各加密与压缩组合）", beforeLabel, afterLabel, m.name),
 			svgChart{
-				title: fmt.Sprintf("%s 与 %s 的单对基线%s对比", beforeLabel, afterLabel, m.name), xLabel: "包长",
+				title: fmt.Sprintf("%s 与 %s 的单节点对基线%s对比", beforeLabel, afterLabel, m.name), xLabel: "包长",
 				xTicks: ticks, xLabels: tickLabels, yLabel: m.name, yFormat: m.format, yLog: true,
 				yBinary: m.binary, series: series,
 			}, bigChartWidth, bigChartHeight); err != nil {
@@ -392,7 +392,7 @@ func drawBaselineCharts(outDir string, dirs []namedDir, runs map[string][]pairRu
 			continue
 		}
 		if err := writeChart(filepath.Join(outDir, fmt.Sprintf("line-%s-platforms.svg", m.file)),
-			fmt.Sprintf("无加密无压缩的单对基线：各平台与配置的%s", m.name),
+			fmt.Sprintf("无加密无压缩的单节点对基线：各平台与配置的%s", m.name),
 			m.sizeAxis(fmt.Sprintf("各平台与配置的%s（无加密无压缩）", m.name), ticks, tickLabels, series),
 			chartWidth, chartHeight); err != nil {
 			return err

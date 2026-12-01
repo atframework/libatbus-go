@@ -171,7 +171,7 @@ func runReportCommand(args []string) int {
 		for _, line := range invalid {
 			fmt.Printf("    %s\n", line)
 		}
-		if err := writeInvalid(filepath.Join(opts.outDir, "pair_"+dir.label+"_invalid.md"), "单对基线 "+dir.label, invalid); err != nil {
+		if err := writeInvalid(filepath.Join(opts.outDir, "pair_"+dir.label+"_invalid.md"), "单节点对基线 "+dir.label, invalid); err != nil {
 			failed = true
 		}
 		if err := writePairCSV(filepath.Join(opts.outDir, "summary."+dir.label+".csv"), runs); err != nil {

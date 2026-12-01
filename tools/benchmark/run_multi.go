@@ -31,11 +31,12 @@ type multiRunner struct {
 	largeFanoutNodes  int    // node counts above this use largeFanoutBuffer
 	largeFanoutBuffer uint64 // send buffer limit per sender for large node counts
 	recvBusID         uint64
-	pin               bool   // keep the receiver and the senders on separate CPUs
-	recvCPUs          string // CPUs of the receiver with -pin
-	sendCPUs          string // CPUs the senders are spread over with -pin
-	recvCPUList       []int  // recvCPUs parsed
-	sendCPUList       []int  // sendCPUs parsed
+	heapEvery         time.Duration // heap profiles every this long, 0 = none
+	pin               bool          // keep the receiver and the senders on separate CPUs
+	recvCPUs          string        // CPUs of the receiver with -pin
+	sendCPUs          string        // CPUs the senders are spread over with -pin
+	recvCPUList       []int         // recvCPUs parsed
+	sendCPUList       []int         // sendCPUs parsed
 	children          childRegistry
 }
 
@@ -110,6 +111,7 @@ func runMultiCommand(args []string) int {
 	fs.Int64Var(&minAvailMB, "min-avail-mb", minAvailMB, "a run is stopped and counted as failed when less memory than this stays available")
 	fs.BoolVar(&r.force, "force", false, "run combinations again whose results are complete")
 	fs.BoolVar(&r.dryRun, "dry-run", false, "list the runs without starting anything")
+	fs.DurationVar(&r.heapEvery, "heap-profile-every", 0, "write heap profiles of the receiver and of the first senders into <run>/heap*/ every this long, to tell a leak from a large heap; 0 = none")
 	fs.BoolVar(&rerate, "rerate", false, "do not run: rate the runs already in -out again with the current rules and rewrite their facts.json")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "usage: benchmark_node_stream multinode -out <dir> [options]")
@@ -250,6 +252,10 @@ func runMultiCommand(args []string) int {
 	return 0
 }
 
+// heapProfileSenders is how many senders of a multi-node run write heap profiles next to the
+// receiver: a thousand of them would be a thousand equal profiles.
+const heapProfileSenders = 3
+
 // multiPlanItem is one run of the matrix: a node count, a combination and a payload size.
 type multiPlanItem struct {
 	nodes int
@@ -349,6 +355,9 @@ func (r *multiRunner) runOne(item multiPlanItem) (multiFacts, error) {
 		"-json", recvJSON, "-ready-file", readyFile, "-quiet",
 		"-parent-pid", strconv.Itoa(os.Getpid()), "-max-runtime", (r.duration + 15*time.Minute).String(),
 	}
+	if r.heapEvery > 0 {
+		recvArgs = append(recvArgs, "-heap-profile-dir", filepath.Join(dir, "heap"), "-heap-profile-every", r.heapEvery.String())
+	}
 	// With -pin the receiver owns its CPUs; its GOMAXPROCS follows their number.
 	var recvEnv []string
 	if r.pin {
@@ -393,6 +402,9 @@ func (r *multiRunner) runOne(item multiPlanItem) (multiFacts, error) {
 		if r.pin {
 			args = append(args, "-cpu", strconv.Itoa(r.sendCPUList[(sid-1)%len(r.sendCPUList)]))
 			senderEnv = []string{"GOMAXPROCS=1"}
+		}
+		if r.heapEvery > 0 && sid <= heapProfileSenders {
+			args = append(args, "-heap-profile-dir", filepath.Join(dir, "heap_send_"+strconv.Itoa(sid)), "-heap-profile-every", r.heapEvery.String())
 		}
 		sender, err := startChild(r.exe, "send_"+strconv.Itoa(sid), args, r.childEnv(senderEnv...), sendersLog)
 		if err != nil {
