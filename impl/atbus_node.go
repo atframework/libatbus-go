@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"container/list"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -467,6 +468,9 @@ func (n *Node) onIoStreamReceived(ioConn types.IoStreamConnection, status int32,
 
 	msg := types.NewMessage()
 	errCode := conn.GetConnectionContext().UnpackMessage(msg, payload, int(n.GetConfigure().MessageSize))
+	if errCode == error_code.EN_ATBUS_ERR_SUCCESS {
+		msg.SetTrusted(conn.CheckFlag(types.ConnectionFlag_Trusted))
+	}
 	n.onReceiveMessage(conn, msg, int(status), errCode)
 }
 
@@ -1392,12 +1396,15 @@ func (n *Node) SendCustomCommandWithOptions(tid types.BusIdType, args [][]byte, 
 		})
 	}
 
-	message_handle.GenerateAccessDataForCustomCommand(body.MutableAccessKey(), selfId,
-		rand.Uint64(), rand.Uint64(), n.configure.AccessTokens, body,
-	)
-
-	ret, _, _ := n.SendDataMessage(tid, m, options)
+	ret, _, _ := n.sendMessage(tid, m, getDataConnection, options, body)
 	return ret
+}
+
+func (n *Node) signCustomCommand(body *protocol.CustomCommandData) {
+	if len(n.configure.AccessTokens) != 0 {
+		message_handle.GenerateAccessDataForCustomCommand(body.MutableAccessKey(), n.GetId(),
+			rand.Uint64(), rand.Uint64(), n.configure.AccessTokens, body)
+	}
 }
 
 func (n *Node) GetPeerChannel(tid types.BusIdType, fn func(from types.Endpoint, to types.Endpoint) types.Connection, options *types.NodeGetPeerOptions) (error_code.ErrorType, types.Endpoint, types.Connection, types.TopologyPeer) {
@@ -1789,12 +1796,14 @@ func (n *Node) IsEndpointAvailable(tid types.BusIdType) bool {
 }
 
 func (n *Node) CheckAccessHash(accessKey *protocol.AccessData, plainText string, conn types.Connection) bool {
-	if n == nil {
-		return false
-	}
+	ok, _ := n.VerifyRegistrationAccess(accessKey, plainText, conn)
+	return ok
+}
 
-	if accessKey == nil {
-		return false
+// VerifyRegistrationAccess reports whether access is allowed and a nonempty credential matched.
+func (n *Node) VerifyRegistrationAccess(accessKey *protocol.AccessData, plainText string, conn types.Connection) (bool, bool) {
+	if n == nil {
+		return false, false
 	}
 
 	var ep types.Endpoint = nil
@@ -1805,23 +1814,23 @@ func (n *Node) CheckAccessHash(accessKey *protocol.AccessData, plainText string,
 	if accessKey.GetAlgorithm() != protocol.ATBUS_ACCESS_DATA_ALGORITHM_TYPE_ATBUS_ACCESS_DATA_ALGORITHM_HMAC_SHA256 {
 		n.LogError(ep, conn, 0, error_code.EN_ATBUS_ERR_ALGORITHM_NOT_SUPPORT,
 			fmt.Sprintf("access hash algorithm %v not supported", accessKey.GetAlgorithm()))
-		return false
+		return false, false
 	}
 
 	if len(n.configure.AccessTokens) == 0 && len(accessKey.GetSignature()) == 0 {
-		return true
+		return true, false
 	}
 
 	if len(n.configure.AccessTokens) == 0 {
 		n.LogError(ep, conn, 0, error_code.EN_ATBUS_ERR_ACCESS_DENY,
 			"access hash configuration is empty; we do not allow handshaking an endpoint with a signature.")
-		return false
+		return false, false
 	}
 
 	if len(accessKey.GetSignature()) == 0 {
 		n.LogError(ep, conn, 0, error_code.EN_ATBUS_ERR_ACCESS_DENY,
 			"access hash configuration is not empty; signature is required.")
-		return false
+		return false, false
 	}
 
 	// TODO(owent): 如果要阻挡重放攻击，需要验证和记录近期的nonce重复，也需要保证生成nonce的算法保证在一段时间内不重复
@@ -1835,13 +1844,13 @@ func (n *Node) CheckAccessHash(accessKey *protocol.AccessData, plainText string,
 				continue
 			}
 
-			if bytes.Equal(expectSignature, realSignature) {
-				return true
+			if hmac.Equal(expectSignature, realSignature) {
+				return true, len(token) != 0 && len(realSignature) == sha256.Size
 			}
 		}
 	}
 
-	return false
+	return false, false
 }
 
 func (n *Node) GetHashCode() string {
@@ -1942,18 +1951,20 @@ func (n *Node) GetImmediateEndpointSet() types.EndpointCollectionType {
 }
 
 func (n *Node) SendDataMessage(tid types.BusIdType, message *types.Message, options *types.NodeSendDataOptions) (error_code.ErrorType, types.Endpoint, types.Connection) {
-	return n.sendMessage(tid, message, func(from types.Endpoint, to types.Endpoint) types.Connection {
-		return from.GetDataConnection(to, true)
-	}, options)
+	return n.sendMessage(tid, message, getDataConnection, options, nil)
+}
+
+func getDataConnection(from, to types.Endpoint) types.Connection {
+	return from.GetDataConnection(to, true)
 }
 
 func (n *Node) SendCtrlMessage(tid types.BusIdType, message *types.Message, options *types.NodeSendDataOptions) (error_code.ErrorType, types.Endpoint, types.Connection) {
 	return n.sendMessage(tid, message, func(from types.Endpoint, to types.Endpoint) types.Connection {
 		return from.GetCtrlConnection(to)
-	}, options)
+	}, options, nil)
 }
 
-func (n *Node) sendMessage(tid types.BusIdType, message *types.Message, fn func(from types.Endpoint, to types.Endpoint) types.Connection, options *types.NodeSendDataOptions) (error_code.ErrorType, types.Endpoint, types.Connection) {
+func (n *Node) sendMessage(tid types.BusIdType, message *types.Message, fn func(from types.Endpoint, to types.Endpoint) types.Connection, options *types.NodeSendDataOptions, command *protocol.CustomCommandData) (error_code.ErrorType, types.Endpoint, types.Connection) {
 	if n == nil {
 		return error_code.EN_ATBUS_ERR_PARAMS, nil, nil
 	}
@@ -1992,6 +2003,9 @@ func (n *Node) sendMessage(tid types.BusIdType, message *types.Message, fn func(
 			n.selfDataMessages.PushBack(message)
 		}
 		if bodyType == types.MessageBodyTypeCustomCommandReq || bodyType == types.MessageBodyTypeCustomCommandRsp {
+			if command != nil {
+				n.signCustomCommand(command)
+			}
 			n.selfCommandMessages.PushBack(message)
 		}
 
@@ -2026,6 +2040,9 @@ func (n *Node) sendMessage(tid types.BusIdType, message *types.Message, fn func(
 		message.MutableHead().Sequence = n.AllocateMessageSequence()
 	}
 
+	if command != nil && !conn.CheckFlag(types.ConnectionFlag_Trusted) {
+		n.signCustomCommand(command)
+	}
 	return message_handle.SendMessage(n, conn, message), ep, conn
 }
 

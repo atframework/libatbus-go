@@ -17,10 +17,10 @@ const (
 	MessageBodyTypeDataTransformRsp = protocol.MessageBody_EnMessageTypeID_DataTransformRsp
 	MessageBodyTypeNodeRegisterReq  = protocol.MessageBody_EnMessageTypeID_NodeRegisterReq
 	MessageBodyTypeNodeRegisterRsp  = protocol.MessageBody_EnMessageTypeID_NodeRegisterRsp
-	MessageBodyTypeNodePingReq         = protocol.MessageBody_EnMessageTypeID_NodePingReq
-	MessageBodyTypeNodePongRsp         = protocol.MessageBody_EnMessageTypeID_NodePongRsp
-	MessageBodyTypeHandshakeConfirm    = protocol.MessageBody_EnMessageTypeID_HandshakeConfirm
-	MessageBodyTypeNodeMax             = MessageBodyTypeHandshakeConfirm
+	MessageBodyTypeNodePingReq      = protocol.MessageBody_EnMessageTypeID_NodePingReq
+	MessageBodyTypeNodePongRsp      = protocol.MessageBody_EnMessageTypeID_NodePongRsp
+	MessageBodyTypeHandshakeConfirm = protocol.MessageBody_EnMessageTypeID_HandshakeConfirm
+	MessageBodyTypeNodeMax          = MessageBodyTypeHandshakeConfirm
 )
 
 // Message is the Go equivalent of C++ atbus::message.
@@ -34,6 +34,17 @@ type Message struct {
 
 	// unpackError stores any error encountered during unpacking.
 	unpackError string
+	trusted     bool
+}
+
+// IsTrusted reports whether the transport allows this message to omit command authentication.
+func (m *Message) IsTrusted() bool {
+	return m != nil && m.trusted
+}
+
+// SetTrusted records the local transport's trust decision. It is never sent on the wire.
+func (m *Message) SetTrusted(trusted bool) {
+	m.trusted = trusted
 }
 
 // NewMessage creates a new empty Message.

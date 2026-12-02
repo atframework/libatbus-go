@@ -31,6 +31,7 @@ const (
 	ConnectionFlag_PeerClosed      ConnectionFlag = 0x0100 /** 对端已关闭 **/
 	ConnectionFlag_ServerMode      ConnectionFlag = 0x0200 /** 连接处于服务端模式 **/
 	ConnectionFlag_ClientMode      ConnectionFlag = 0x0400 /** 连接处于客户端模式 **/
+	ConnectionFlag_Trusted         ConnectionFlag = 0x0800 // The channel may omit per-command access tokens.
 )
 
 type TimerDescPair[V any] struct {

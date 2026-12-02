@@ -289,7 +289,7 @@ func (c *Connection) connect(endpoint types.Endpoint) types.ErrorType {
 
 	// Type assert to get concrete type
 	if concreteConn, ok := ioConn.(*io_stream.IoStreamConnection); ok {
-		c.ioStreamConnection = concreteConn
+		c.SetIoStreamConnection(concreteConn)
 	}
 	ioConn.SetPrivateData(c)
 	// Attach an explicitly selected endpoint while the connection is still
@@ -314,6 +314,7 @@ func (c *Connection) Disconnect() types.ErrorType {
 		return error_code.EN_ATBUS_ERR_PARAMS
 	}
 
+	c.SetTrusted(false)
 	if c.GetStatus() == types.ConnectionState_Disconnected {
 		return error_code.EN_ATBUS_ERR_SUCCESS
 	}
@@ -404,7 +405,20 @@ func (c *Connection) SetIoStreamConnection(conn *io_stream.IoStreamConnection) {
 	if c == nil {
 		return
 	}
-	c.ioStreamConnection = conn
+	if conn != c.ioStreamConnection {
+		c.SetTrusted(false)
+		c.ioStreamConnection = conn
+	}
+}
+
+// SupportsTrustedStream reports whether this connection uses the TCP or PIPE backend.
+func (c *Connection) SupportsTrustedStream() bool {
+	return c != nil && c.ioStreamConnection != nil
+}
+
+// SetTrusted records the result of registration on this stream.
+func (c *Connection) SetTrusted(trusted bool) {
+	c.setFlag(types.ConnectionFlag_Trusted, trusted)
 }
 
 func (c *Connection) AddStatisticFault() uint64 {

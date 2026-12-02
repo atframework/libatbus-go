@@ -409,6 +409,11 @@ func SendPing(n types.Node, conn types.Connection, messageSequence uint64) error
 	return SendMessage(n, conn, message)
 }
 
+type trustedStreamConnection interface {
+	SupportsTrustedStream() bool
+	SetTrusted(bool)
+}
+
 func SendRegister(bodyType types.MessageBodyType, n types.Node, conn types.Connection, errcode error_code.ErrorType, messageSequence uint64) error_code.ErrorType {
 	if bodyType != types.MessageBodyTypeNodeRegisterReq && bodyType != types.MessageBodyTypeNodeRegisterRsp {
 		return error_code.EN_ATBUS_ERR_PARAMS
@@ -618,7 +623,9 @@ func SendCustomCommandResponse(n types.Node, conn types.Connection, rspData [][]
 		cmd.Arg = arg
 	}
 
-	GenerateAccessDataForCustomCommand(body.MutableAccessKey(), n.GetId(), rand.Uint64(), rand.Uint64(), n.GetConfigure().AccessTokens, body)
+	if lu.IsNil(conn) || !conn.CheckFlag(types.ConnectionFlag_Trusted) {
+		GenerateAccessDataForCustomCommand(body.MutableAccessKey(), n.GetId(), rand.Uint64(), rand.Uint64(), n.GetConfigure().AccessTokens, body)
+	}
 
 	var ret error_code.ErrorType
 	if lu.IsNil(conn) {
@@ -895,7 +902,7 @@ func onRecvCustomCommandReq(n types.Node, conn types.Connection, m *Message, sta
 	}
 
 	// Check access token
-	if !n.CheckAccessHash(cmdData.GetAccessKey(), MakeAccessDataPlaintextFromCustomCommand(
+	if !m.IsTrusted() && !n.CheckAccessHash(cmdData.GetAccessKey(), MakeAccessDataPlaintextFromCustomCommand(
 		types.BusIdType(cmdData.GetFrom()),
 		cmdData.GetAccessKey(),
 		cmdData,
@@ -1315,6 +1322,17 @@ func acceptNodeRegistration(n types.Node, conn types.Connection, m *Message, reg
 	return ret, ep
 }
 
+func checkRegistrationAccess(n types.Node, conn types.Connection, reg *protocol.RegisterData) (bool, bool) {
+	key := reg.GetAccessKey()
+	plaintext := MakeAccessDataPlaintextFromHandshake(types.BusIdType(reg.GetBusId()), key, reg.GetCryptoHandshake())
+	if verifier, ok := n.(interface {
+		VerifyRegistrationAccess(*protocol.AccessData, string, types.Connection) (bool, bool)
+	}); ok {
+		return verifier.VerifyRegistrationAccess(key, plaintext, conn)
+	}
+	return n.CheckAccessHash(key, plaintext, conn), false
+}
+
 func onRecvNodeRegisterReq(n types.Node, conn types.Connection, m *Message, status int, errcode error_code.ErrorType) error_code.ErrorType {
 	if lu.IsNil(n) {
 		return error_code.EN_ATBUS_ERR_PARAMS
@@ -1358,14 +1376,9 @@ func onRecvNodeRegisterReq(n types.Node, conn types.Connection, m *Message, stat
 		return error_code.EN_ATBUS_ERR_UNSUPPORTED_VERSION
 	}
 
+	allowed, credentialMatched := checkRegistrationAccess(n, conn, regData)
 	responseCode, ep := func() (error_code.ErrorType, types.Endpoint) {
-		// Check access token
-		checkAccessToken := n.CheckAccessHash(regData.GetAccessKey(), MakeAccessDataPlaintextFromHandshake(
-			types.BusIdType(regData.GetBusId()),
-			regData.GetAccessKey(),
-			regData.GetCryptoHandshake(),
-		), conn)
-		if !checkAccessToken {
+		if !allowed {
 			return error_code.EN_ATBUS_ERR_ACCESS_DENY, nil
 		}
 
@@ -1411,6 +1424,9 @@ func onRecvNodeRegisterReq(n types.Node, conn types.Connection, m *Message, stat
 			n.LogError(getConnectionBinding(conn), conn, 0, ret, fmt.Sprintf("send register response to %d failed", regData.GetBusId()))
 			conn.Reset()
 		} else {
+			if stream, ok := conn.(trustedStreamConnection); ok && stream.SupportsTrustedStream() && conn.CheckFlag(types.ConnectionFlag_ServerMode) {
+				stream.SetTrusted(credentialMatched)
+			}
 			// 注册事件触发
 			n.OnRegister(ep, conn, error_code.EN_ATBUS_ERR_SUCCESS)
 		}
@@ -1450,15 +1466,10 @@ func onRecvNodeRegisterRsp(n types.Node, conn types.Connection, m *Message, stat
 		return error_code.EN_ATBUS_ERR_BAD_DATA
 	}
 
+	allowed, credentialMatched := checkRegistrationAccess(n, conn, regData)
 	ret := error_code.ErrorType(head.GetResultCode())
 	ret, ep := func(resultCode error_code.ErrorType) (error_code.ErrorType, types.Endpoint) {
-		// Check access token
-		checkAccessToken := n.CheckAccessHash(regData.GetAccessKey(), MakeAccessDataPlaintextFromHandshake(
-			types.BusIdType(regData.GetBusId()),
-			regData.GetAccessKey(),
-			regData.GetCryptoHandshake(),
-		), conn)
-		if !checkAccessToken {
+		if !allowed {
 			return error_code.EN_ATBUS_ERR_ACCESS_DENY, nil
 		}
 
@@ -1523,6 +1534,9 @@ func onRecvNodeRegisterRsp(n types.Node, conn types.Connection, m *Message, stat
 		return confirmRet
 	}
 
+	if stream, ok := conn.(trustedStreamConnection); ok && stream.SupportsTrustedStream() && conn.CheckFlag(types.ConnectionFlag_ClientMode) {
+		stream.SetTrusted(credentialMatched)
+	}
 	// 注册事件触发
 	n.OnRegister(ep, conn, error_code.ErrorType(head.GetResultCode()))
 
