@@ -411,14 +411,19 @@ func (c *Connection) SetIoStreamConnection(conn *io_stream.IoStreamConnection) {
 	}
 }
 
-// SupportsTrustedStream reports whether this connection uses the TCP or PIPE backend.
+// SupportsTrustedStream reports whether the transport provides authenticated message delivery.
 func (c *Connection) SupportsTrustedStream() bool {
-	return c != nil && c.ioStreamConnection != nil
+	stream := c.GetIoStreamConnection()
+	if stream == nil {
+		return false
+	}
+	backend, ok := stream.GetNetConn().(interface{ SupportsTrustedStream() bool })
+	return ok && backend.SupportsTrustedStream()
 }
 
 // SetTrusted records the result of registration on this stream.
 func (c *Connection) SetTrusted(trusted bool) {
-	c.setFlag(types.ConnectionFlag_Trusted, trusted)
+	c.setFlag(types.ConnectionFlag_Trusted, trusted && c.SupportsTrustedStream())
 }
 
 func (c *Connection) AddStatisticFault() uint64 {
