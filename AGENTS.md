@@ -41,7 +41,8 @@ libatbus-go/
 │   ├── atbus_node.go            # Node: init, routing, event loop, crypto, GC
 │   ├── atbus_endpoint.go        # Endpoint: remote node, ctrl+data connections
 │   ├── atbus_connection.go      # Connection: state machine, I/O dispatch
-│   ├── atbus_connection_context.go      # ECDH handshake, cipher, compression, pack/unpack
+│   ├── atbus_connection_context.go      # ECDH/ML-KEM handshake, cipher, compression, pack/unpack
+│   ├── atbus_kem.go                     # ML-KEM and hybrid ML-KEM groups, wire layout of C++
 │   ├── atbus_connection_context_test.go # Cross-language encryption/compression vectors
 │   ├── atbus_topology.go        # Topology: peer registry, relation queries
 │   └── testdata/                # Binary test vectors (*.bytes + *.json)
@@ -87,7 +88,7 @@ libatbus-go/
 ├───────────────────────────────────────────────────────┤
 │  Connection    — state machine, I/O read/write        │
 ├───────────────────────────────────────────────────────┤
-│  ConnectionContext — ECDH handshake, cipher, compress  │
+│  ConnectionContext — ECDH/ML-KEM handshake, cipher    │
 ├───────────────────────────────────────────────────────┤
 │  Channel       — transport (TCP, Unix, named pipe)    │
 ├───────────────────────────────────────────────────────┤
@@ -105,7 +106,8 @@ This module aims for feature parity with C++ `libatbus`, with the following **in
 | `shm://` channel | Cross-process shared memory (not applicable in Go deployment) |
 | `ref_object()` / `unref_object()` | Go uses GC; no manual reference counting |
 | `get_evloop()` | Go uses goroutines instead of libuv event loop |
-| `get_crypto_key_exchange_context()` | Go `crypto/ecdh` is stateless |
+| `get_crypto_key_exchange_context()` | Go `crypto/ecdh` and `crypto/mlkem` are stateless |
+| ML-KEM-512 key exchange | `crypto/mlkem` has no parameter set for it; the node keeps its previous key exchange type, as a C++ backend without the group does |
 
 ### Supported Channel Types
 
@@ -117,9 +119,11 @@ This module aims for feature parity with C++ `libatbus`, with the following **in
 
 ### Encryption & Compression
 
-**Key Exchange**: X25519, SECP256R1, SECP384R1, SECP521R1
+**Key Exchange**: X25519, SECP256R1, SECP384R1, SECP521R1 (`crypto/ecdh`); ML-KEM-768, ML-KEM-1024, X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 (`crypto/mlkem`). ML-KEM-512 is not available.
 
 **Symmetric Ciphers**: XXTEA, AES-128/192/256-CBC, AES-128/192/256-GCM, ChaCha20, ChaCha20-Poly1305-IETF, XChaCha20-Poly1305-IETF
+
+AES-CBC pads to the next block boundary with the padding count, and a body of a whole number of blocks gets no padding block, as in C++. The receiver cuts the padding off with `body_size` of the head.
 
 **KDF**: HKDF-SHA256
 
@@ -191,6 +195,8 @@ go test -v -run "TestNodeRegParity" ./impl/
 |----------|-------|---------|
 | `impl/atbus_node_*_test.go` | ~80+ tests | Node lifecycle, registration, messaging, routing, blacklist, fault tolerance, regression |
 | `impl/atbus_connection_context_test.go` | ~37 tests | ECDH handshake, cipher, compression (cross-language vectors) |
+| `impl/atbus_kem*_test.go` | 4 tests | ML-KEM groups: wire sizes, OpenSSL vectors, renegotiation, reload |
+| `impl/atbus_connection_context_cbc_test.go` | 2 tests | AES-CBC padding on the wire |
 | `impl/atbus_connection_test.go` | 7 tests | Connection lifecycle |
 | `impl/atbus_endpoint_test.go` | 3 tests | Endpoint behavior |
 | `impl/atbus_topology_test.go` | 9 tests | Peer CRUD, relation queries |
@@ -233,7 +239,7 @@ Detailed operational playbooks are in `.agents/skills/` (cross-client [Agent Ski
 |-------|------|-------------|
 | Build | `.agents/skills/build/SKILL.md` | Build, code generation, dependencies |
 | Testing | `.agents/skills/testing/SKILL.md` | Run and write tests, cross-language vectors, concurrency testing |
-| Protocol & Crypto | `.agents/skills/protocol-crypto/SKILL.md` | ECDH handshake, encryption/compression, message framing, access token auth |
+| Protocol & Crypto | `.agents/skills/protocol-crypto/SKILL.md` | ECDH/ML-KEM handshake, encryption/compression, message framing, access token auth |
 | Architecture | `.agents/skills/architecture/SKILL.md` | Module structure, concurrency model, C++ parity patterns |
 
 ## Performance

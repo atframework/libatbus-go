@@ -219,6 +219,12 @@ func TestKeyExchangeTypeString(t *testing.T) {
 		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP256R1, "SECP256R1"},
 		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP384R1, "SECP384R1"},
 		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP521R1, "SECP521R1"},
+		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_512, "ML-KEM-512"},
+		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_768, "ML-KEM-768"},
+		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_1024, "ML-KEM-1024"},
+		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_X25519_ML_KEM_768, "X25519MLKEM768"},
+		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP256R1_ML_KEM_768, "SECP256R1MLKEM768"},
+		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP384R1_ML_KEM_1024, "SECP384R1MLKEM1024"},
 		{protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE(999), "UNKNOWN(999)"},
 	}
 
@@ -528,8 +534,9 @@ func TestCryptoSessionEncryptDecryptCBCWithIV(t *testing.T) {
 	decrypted, err := session.DecryptWithIV(encrypted, iv)
 	require.NoError(t, err)
 
-	// Assert
-	assert.Equal(t, plaintext, decrypted)
+	// Assert: decrypted keeps the padding, cut it off with the size of the plaintext
+	require.GreaterOrEqual(t, len(decrypted), len(plaintext))
+	assert.Equal(t, plaintext, decrypted[:len(plaintext)])
 }
 
 func TestCryptoSessionEncryptDecryptChaCha20(t *testing.T) {
@@ -1887,7 +1894,9 @@ func TestCrossLangEncryptDecryptAES128CBC(t *testing.T) {
 	decrypted, err := session.DecryptWithIV(encrypted, iv)
 	require.NoError(t, err)
 
-	assert.Equal(t, testData, decrypted)
+	// decrypted keeps the padding, cut it off with the size of the plaintext
+	require.GreaterOrEqual(t, len(decrypted), len(testData))
+	assert.Equal(t, testData, decrypted[:len(testData)])
 }
 
 // TestCrossLangEncryptDecryptAES192CBC verifies AES-192-CBC encryption/decryption
@@ -1917,7 +1926,9 @@ func TestCrossLangEncryptDecryptAES192CBC(t *testing.T) {
 	decrypted, err := session.DecryptWithIV(encrypted, iv)
 	require.NoError(t, err)
 
-	assert.Equal(t, testData, decrypted)
+	// decrypted keeps the padding, cut it off with the size of the plaintext
+	require.GreaterOrEqual(t, len(decrypted), len(testData))
+	assert.Equal(t, testData, decrypted[:len(testData)])
 }
 
 // TestCrossLangEncryptDecryptAES256CBC verifies AES-256-CBC encryption/decryption
@@ -1947,7 +1958,9 @@ func TestCrossLangEncryptDecryptAES256CBC(t *testing.T) {
 	decrypted, err := session.DecryptWithIV(encrypted, iv)
 	require.NoError(t, err)
 
-	assert.Equal(t, testData, decrypted)
+	// decrypted keeps the padding, cut it off with the size of the plaintext
+	require.GreaterOrEqual(t, len(decrypted), len(testData))
+	assert.Equal(t, testData, decrypted[:len(testData)])
 }
 
 // TestCrossLangEncryptDecryptChaCha20Poly1305 verifies ChaCha20-Poly1305 encryption/decryption
@@ -2094,6 +2107,11 @@ func TestCrossLangAllEncryptedDataTransformReq(t *testing.T) {
 					decrypted, err = session.DecryptWithIV(bodyBytes, iv)
 				}
 				require.NoError(t, err)
+				// A block cipher keeps its padding, trim it using body_size from header
+				if !cryptoAlgorithmIsAEAD(tc.algorithm) {
+					require.GreaterOrEqual(t, len(decrypted), int(head.GetBodySize()))
+					decrypted = decrypted[:head.GetBodySize()]
+				}
 			}
 
 			body := &protocol.MessageBody{}
@@ -2198,6 +2216,11 @@ func TestCrossLangAllEncryptedCustomCmd(t *testing.T) {
 					decrypted, err = session.DecryptWithIV(bodyBytes, iv)
 				}
 				require.NoError(t, err)
+				// A block cipher keeps its padding, trim it using body_size from header
+				if !cryptoAlgorithmIsAEAD(tc.algorithm) {
+					require.GreaterOrEqual(t, len(decrypted), int(head.GetBodySize()))
+					decrypted = decrypted[:head.GetBodySize()]
+				}
 			}
 
 			body := &protocol.MessageBody{}
@@ -3281,7 +3304,11 @@ func TestConnectionContextBidirectionalCryptoMatrix(t *testing.T) {
 			})
 		}
 	}
+	// A key exchange type without an implementation, such as ML-KEM-512, falls back to NONE.
 	for curve, curveName := range protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_name {
+		if curve != 0 && !keyExchangeSupported(protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE(curve)) {
+			continue
+		}
 		for cipher, cipherName := range protocol.ATBUS_CRYPTO_ALGORITHM_TYPE_name {
 			if curve != 0 && cipher != 0 {
 				require.Contains(t, covered, [2]int32{curve, cipher}, "%s/%s", curveName, cipherName)

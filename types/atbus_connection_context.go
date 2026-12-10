@@ -71,7 +71,8 @@ type ConnectionContext interface {
 	//   - error code if unpacking fails, EN_ATBUS_ERR_SUCCESS on success
 	UnpackMessage(m *Message, input []byte, maxBodySize int) ErrorType
 
-	// HandshakeGenerateSelfKey generates the local ECDH key pair for handshake.
+	// HandshakeGenerateSelfKey generates the local key pair for handshake, an ECDH pair
+	// or that of a ML-KEM initiator. The responder of a ML-KEM group owns no key pair.
 	//
 	// In client mode, peerSequenceId should be 0 to generate a new sequence.
 	// In server mode, peerSequenceId should be the peer's handshake sequence.

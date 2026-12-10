@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"os"
@@ -16,6 +17,7 @@ import (
 
 	libatbus "github.com/atframework/libatbus-go"
 	error_code "github.com/atframework/libatbus-go/error_code"
+	protocol "github.com/atframework/libatbus-go/protocol"
 	types "github.com/atframework/libatbus-go/types"
 )
 
@@ -517,6 +519,17 @@ const crossLangHostname = "crosslang-test-host"
 // TestCrossLang_GoToCppEcho sends data from a Go node to the C++ echo server
 // and verifies the echo response.
 func TestCrossLang_GoToCppEcho(t *testing.T) {
+	var conf types.NodeConfigure
+	types.SetDefaultNodeConfigure(&conf)
+	testCrossLangGoToCppEcho(t, &conf)
+}
+
+// testCrossLangGoToCppEcho connects a Go node to the standalone C++ echo server
+// and checks the echo of every payload, one message by default.
+func testCrossLangGoToCppEcho(t *testing.T, conf *types.NodeConfigure, payloads ...[]byte) {
+	if len(payloads) == 0 {
+		payloads = [][]byte{[]byte("hello from Go to C++ echo server!")}
+	}
 	addr := cppEchoAddr
 	id := types.BusIdType(cppEchoID)
 
@@ -536,10 +549,7 @@ func TestCrossLang_GoToCppEcho(t *testing.T) {
 		skipOrFatalCrossLang(t, "-cpp-echo-addr not set and no C++ echo server executable available")
 	}
 
-	var conf types.NodeConfigure
-	types.SetDefaultNodeConfigure(&conf)
-
-	goNode := createAndStartNode(t, 0x12345678, &conf)
+	goNode := createAndStartNode(t, 0x12345678, conf)
 	goNode.SetHostname(crossLangHostname, true)
 
 	// Connect Go node to C++ echo server
@@ -557,33 +567,37 @@ func TestCrossLang_GoToCppEcho(t *testing.T) {
 
 	// Set up receive callback to capture echo response
 	var echoResponse []byte
+	var echoConn types.Connection
 	goNode.SetEventHandleOnForwardRequest(func(_ types.Node, ep types.Endpoint, conn types.Connection,
 		_ *types.Message, data []byte,
 	) error_code.ErrorType {
 		t.Logf("Go node received echo from 0x%x: %s", ep.GetId(), string(data))
 		echoResponse = append([]byte(nil), data...)
+		echoConn = conn
 		return error_code.EN_ATBUS_ERR_SUCCESS
 	})
 
-	// Send data to C++ echo server
-	sendData := []byte("hello from Go to C++ echo server!")
-	errCode = goNode.SendData(id, 0, sendData)
-	if errCode != error_code.EN_ATBUS_ERR_SUCCESS {
-		t.Fatalf("SendData to C++ echo server failed: %d", errCode)
-	}
-	t.Logf("Sent: %s", string(sendData))
+	// Send data to C++ echo server, one payload after the other
+	for _, sendData := range payloads {
+		echoResponse = nil
+		errCode = goNode.SendData(id, 0, sendData)
+		if errCode != error_code.EN_ATBUS_ERR_SUCCESS {
+			t.Fatalf("SendData to C++ echo server failed: %d", errCode)
+		}
+		t.Logf("Sent: %q", sendData)
 
-	// Wait for echo response
-	waitForConditionT(t, 10*time.Second, func() bool {
-		return echoResponse != nil
-	}, goNode)
+		// Wait for echo response
+		waitForConditionT(t, 10*time.Second, func() bool {
+			return echoResponse != nil
+		}, goNode)
 
-	// Verify the echo matches what we sent
-	if string(echoResponse) != string(sendData) {
-		t.Errorf("echo mismatch: sent %q, got %q", string(sendData), string(echoResponse))
-	} else {
-		t.Log("Cross-language echo verified: Go→C++→Go OK")
+		// Verify the echo matches what we sent
+		if !bytes.Equal(echoResponse, sendData) {
+			t.Errorf("echo mismatch: sent %q, got %q", sendData, echoResponse)
+		}
 	}
+	t.Log("Cross-language echo verified: Go→C++→Go OK")
+	assertCrossLangEncrypted(t, echoConn, conf.CryptoKeyExchangeType)
 }
 
 // TestCrossLang_GoMultipleMessages sends multiple messages to the C++ echo server
@@ -664,6 +678,17 @@ func TestCrossLang_GoMultipleMessages(t *testing.T) {
 // It starts a Go upstream node, launches the C++ echo server as downstream,
 // then verifies bidirectional communication (Go→C++ echo→Go).
 func TestCrossLang_GoAsUpstreamOfCpp(t *testing.T) {
+	var conf types.NodeConfigure
+	types.SetDefaultNodeConfigure(&conf)
+	testCrossLangGoAsUpstreamOfCpp(t, &conf)
+}
+
+// testCrossLangGoAsUpstreamOfCpp starts a Go node as upstream of the C++ echo
+// server and checks the echo of every payload, one message by default.
+func testCrossLangGoAsUpstreamOfCpp(t *testing.T, conf *types.NodeConfigure, payloads ...[]byte) {
+	if len(payloads) == 0 {
+		payloads = [][]byte{[]byte("Go upstream → C++ downstream echo test!")}
+	}
 	if cppEchoExe == "" {
 		skipOrFatalCrossLang(t, "C++ echo server executable not available")
 	}
@@ -678,10 +703,7 @@ func TestCrossLang_GoAsUpstreamOfCpp(t *testing.T) {
 	const goUpstreamAddr = "ipv4://127.0.0.1:21438"
 	const goUpstreamID types.BusIdType = 0x12340001
 
-	var conf types.NodeConfigure
-	types.SetDefaultNodeConfigure(&conf)
-
-	goUpstream, errCode := libatbus.CreateNode(goUpstreamID, &conf)
+	goUpstream, errCode := libatbus.CreateNode(goUpstreamID, conf)
 	if errCode != error_code.EN_ATBUS_ERR_SUCCESS {
 		t.Fatalf("CreateNode for Go upstream failed: %d", errCode)
 	}
@@ -711,31 +733,119 @@ func TestCrossLang_GoAsUpstreamOfCpp(t *testing.T) {
 
 	// 4. Set up receive callback to capture echo
 	var echoResponse []byte
-	goUpstream.SetEventHandleOnForwardRequest(func(_ types.Node, ep types.Endpoint, _ types.Connection,
+	var echoConn types.Connection
+	goUpstream.SetEventHandleOnForwardRequest(func(_ types.Node, ep types.Endpoint, conn types.Connection,
 		_ *types.Message, data []byte,
 	) error_code.ErrorType {
 		t.Logf("Go upstream received echo from 0x%x: %s", ep.GetId(), string(data))
 		echoResponse = append([]byte(nil), data...)
+		echoConn = conn
 		return error_code.EN_ATBUS_ERR_SUCCESS
 	})
 
-	// 5. Send data from Go upstream to C++ downstream (echo server echoes back)
-	sendData := []byte("Go upstream → C++ downstream echo test!")
-	errCode = goUpstream.SendData(cppDownstreamID, 0, sendData)
-	if errCode != error_code.EN_ATBUS_ERR_SUCCESS {
-		t.Fatalf("SendData Go→C++ failed: %d", errCode)
+	// 5. Send the payloads from Go upstream to C++ downstream (echo server echoes back)
+	for _, sendData := range payloads {
+		echoResponse = nil
+		errCode = goUpstream.SendData(cppDownstreamID, 0, sendData)
+		if errCode != error_code.EN_ATBUS_ERR_SUCCESS {
+			t.Fatalf("SendData Go→C++ failed: %d", errCode)
+		}
+		t.Logf("Sent: %q", sendData)
+
+		// 6. Wait for echo response
+		waitForConditionT(t, 10*time.Second, func() bool {
+			return echoResponse != nil
+		}, goUpstream)
+
+		// 7. Verify
+		if !bytes.Equal(echoResponse, sendData) {
+			t.Errorf("echo mismatch: sent %q, got %q", sendData, echoResponse)
+		}
 	}
-	t.Logf("Sent: %s", string(sendData))
+	t.Log("Cross-language upstream test verified: Go(upstream)→C++(downstream echo)→Go OK")
+	assertCrossLangEncrypted(t, echoConn, conf.CryptoKeyExchangeType)
+}
 
-	// 6. Wait for echo response
-	waitForConditionT(t, 10*time.Second, func() bool {
-		return echoResponse != nil
-	}, goUpstream)
+// assertCrossLangEncrypted checks that the echo travelled encrypted when conf asks for
+// a key exchange: the handshake with the C++ node is done and a cipher was selected.
+func assertCrossLangEncrypted(t *testing.T, conn types.Connection, keyExchange protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE) {
+	t.Helper()
+	if keyExchange == protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_NONE {
+		return
+	}
+	ctx := conn.GetConnectionContext()
+	if !ctx.IsHandshakeDone() || ctx.GetCryptoSelectAlgorithm() == protocol.ATBUS_CRYPTO_ALGORITHM_TYPE_ATBUS_CRYPTO_ALGORITHM_NONE {
+		t.Fatalf("connection to the C++ node is not encrypted: handshake done = %v, cipher = %v",
+			ctx.IsHandshakeDone(), ctx.GetCryptoSelectAlgorithm())
+	}
+}
 
-	// 7. Verify
-	if string(echoResponse) != string(sendData) {
-		t.Errorf("echo mismatch: sent %q, got %q", string(sendData), string(echoResponse))
-	} else {
-		t.Log("Cross-language upstream test verified: Go(upstream)→C++(downstream echo)→Go OK")
+// TestCrossLang_KeyExchange registers a Go node and the C++ echo server with every
+// key exchange group both of them run, in both roles of the handshake: the Go node
+// sends the ek when it connects to the echo server, and the ciphertext when the echo
+// server registers to it. ML-KEM-512 is missing, crypto/mlkem has no parameter set for it.
+func TestCrossLang_KeyExchange(t *testing.T) {
+	if cppEchoExe == "" {
+		skipOrFatalCrossLang(t, "C++ echo server executable not available")
+	}
+	// The crypto of a server given by -cpp-echo-addr is unknown to this test.
+	defer func(addr string) { cppEchoAddr = addr }(cppEchoAddr)
+	cppEchoAddr = ""
+
+	for _, group := range []struct {
+		name        string
+		cpp         string // alias of ATAPP_CRYPTO_KEY_EXCHANGE_TYPE in atapp_conf.proto
+		keyExchange protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE
+	}{
+		{"X25519", "x25519", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_X25519},
+		{"ML-KEM-768", "ml-kem-768", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_768},
+		{"ML-KEM-1024", "ml-kem-1024", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_1024},
+		{"X25519MLKEM768", "x25519mlkem768", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_X25519_ML_KEM_768},
+		{"SecP256r1MLKEM768", "secp256r1mlkem768", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP256R1_ML_KEM_768},
+		{"SecP384r1MLKEM1024", "secp384r1mlkem1024", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP384R1_ML_KEM_1024},
+	} {
+		t.Run(group.name, func(t *testing.T) {
+			var conf types.NodeConfigure
+			types.SetDefaultNodeConfigure(&conf)
+			conf.CryptoKeyExchangeType = group.keyExchange
+			// testdata/*.yaml reads the key exchange group of the C++ node from the
+			// environment. It is off unless set, like LIBATBUS_GO_UNIT_TEST_CXX_CIPHER.
+			t.Setenv("LIBATBUS_GO_UNIT_TEST_CXX_KEY_EXCHANGE", group.cpp)
+
+			t.Run("GoConnectsToCpp", func(t *testing.T) { testCrossLangGoToCppEcho(t, &conf) })
+			t.Run("CppRegistersToGo", func(t *testing.T) { testCrossLangGoAsUpstreamOfCpp(t, &conf) })
+		})
+	}
+}
+
+// TestCrossLang_CBCPadding sends bodies of every remainder of a block through the AES-CBC
+// ciphers in both directions. C++ pads an AES-CBC body to the block boundary and sends a
+// whole number of blocks without a padding block; the request and its echo differ in
+// size, so the sweep meets aligned bodies in both directions. Every payload ends with
+// 0x01, which looks like a padding of one byte behind such a body.
+func TestCrossLang_CBCPadding(t *testing.T) {
+	if cppEchoExe == "" {
+		skipOrFatalCrossLang(t, "C++ echo server executable not available")
+	}
+	// The crypto of a server given by -cpp-echo-addr is unknown to this test.
+	defer func(addr string) { cppEchoAddr = addr }(cppEchoAddr)
+	cppEchoAddr = ""
+
+	var payloads [][]byte
+	for size := 1; size <= 48; size++ {
+		payloads = append(payloads, append(bytes.Repeat([]byte("x"), size-1), 0x01))
+	}
+	for _, cipher := range []string{"aes-128-cbc", "aes-192-cbc", "aes-256-cbc"} {
+		t.Run(cipher, func(t *testing.T) {
+			var conf types.NodeConfigure
+			types.SetDefaultNodeConfigure(&conf)
+			conf.CryptoKeyExchangeType = protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_X25519
+			// The crypto of the C++ node comes from the environment, see the yaml files.
+			t.Setenv("LIBATBUS_GO_UNIT_TEST_CXX_KEY_EXCHANGE", "x25519")
+			t.Setenv("LIBATBUS_GO_UNIT_TEST_CXX_CIPHER", cipher)
+
+			t.Run("GoConnectsToCpp", func(t *testing.T) { testCrossLangGoToCppEcho(t, &conf, payloads...) })
+			t.Run("CppRegistersToGo", func(t *testing.T) { testCrossLangGoAsUpstreamOfCpp(t, &conf, payloads...) })
+		})
 	}
 }

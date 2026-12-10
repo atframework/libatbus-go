@@ -43,6 +43,7 @@ types → protocol (for proto enums only)
 | Timers     | libuv timer handles                  | `Proc(now)` time-driven (no real timers)  |
 | Memory     | Manual (`ref_object`/`unref_object`) | GC-managed                                |
 | Channels   | mem, shm, unix, pipe, TCP            | unix, pipe, TCP only                      |
+| Crypto     | DH context and KEM backend           | Stateless `crypto/ecdh`, `crypto/mlkem`   |
 
 ### Goroutine Architecture
 
@@ -102,6 +103,19 @@ Run node state operations on the same loop as Poll and Proc.
 | `std::list` (ordered timers) | `LRUMap` with time-ordered eviction              |
 | Callback function pointers   | Go function values in `types.NodeEventHandleSet` |
 | `enum class`                 | Go `const` + `iota` in `protocol` package        |
+| `shared_dh_context` (DH/KEM) | `crypto/ecdh.Curve` or `impl/atbus_kem.go`       |
+
+### Key Exchange Availability
+
+`keyExchangeSupported()` in `impl/atbus_connection_context.go` answers for ECDH curves and ML-KEM groups alike; keep it the one place that knows which groups this build runs.
+
+- `NewConnectionContext` turns a type the build cannot run into `ATBUS_CRYPTO_KEY_EXCHANGE_NONE`. `crypto/mlkem` ships ML-KEM-768 and ML-KEM-1024 only, so ML-KEM-512 is such a type.
+- `Node.ReloadCrypto` applies a supported type, keeps the current type for a ML-KEM group the build lacks, and disables key exchange for an unknown value.
+- A test that iterates over key exchange types either skips what `keyExchangeSupported()` rejects or asserts the fallback itself.
+
+### Block Cipher Padding
+
+AES-CBC pads to the next block boundary with the padding count and sends a whole number of blocks without a padding block, as C++ `pack_message` does. The padding cannot be told from the last bytes of an unpadded plaintext, so no function of this package removes it: `UnpackMessage` cuts the plaintext with the sizes of the message head, and the caller of `CryptoSession.DecryptWithIV` cuts it with the size it knows.
 
 ### GC Behavior (executeGC)
 

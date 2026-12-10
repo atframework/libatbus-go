@@ -545,12 +545,16 @@ func (n *Node) ReloadCrypto(cryptoKeyExchangeType protocol.ATBUS_CRYPTO_KEY_EXCH
 
 	n.configure.CryptoKeyRefreshInterval = cryptoKeyRefreshInterval
 	if n.cryptoKeyExchangeType != cryptoKeyExchangeType {
-		switch cryptoKeyExchangeType {
-		case protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_X25519,
-			protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP256R1,
-			protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP384R1,
-			protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP521R1:
+		switch {
+		case keyExchangeSupported(cryptoKeyExchangeType):
 			n.cryptoKeyExchangeType = cryptoKeyExchangeType
+		case isKemKeyExchange(cryptoKeyExchangeType):
+			// Only ML-KEM-512 gets here, a group of the protocol that crypto/mlkem has no
+			// parameter set for. Like a C++ backend without the algorithm, the node keeps
+			// its current key exchange type.
+			n.LogError(nil, nil, 0, error_code.EN_ATBUS_ERR_CRYPTO_ALGORITHM_NOT_SUPPORT,
+				fmt.Sprintf("key exchange %s is not supported by this build, keep %s",
+					keyExchangeString(cryptoKeyExchangeType), keyExchangeString(n.cryptoKeyExchangeType)))
 		default:
 			cryptoKeyExchangeType = protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_NONE
 			n.cryptoKeyExchangeType = cryptoKeyExchangeType

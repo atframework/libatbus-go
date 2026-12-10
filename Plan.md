@@ -29,6 +29,9 @@ C++ 用例与 Go 测试的对应关系见[测试映射表](tools/cpp_test_cases.
     已改为遵循 C++ 的保护性检查，只保留单次通知。
 - ✅ 因此，在**排除 `mem://` / `shm://`** 的既定范围内，当前状态可以表述为：
   **“核心能力、公开 helper、关键流程与跨语言互通已对齐，未再保留已确认差异”**。
+- ⏳ 2026-12 同步 C++ `4287d2e`：ML-KEM 系列后量子密钥协商已对齐，并与 C++ 节点完成真实联调；
+  ML-KEM-512 因 Go 标准库无该参数集而不可用。AES-CBC 的填充改为与 C++ 一致：只补到块边界，
+  明文为整块时不补，接收方按 `body_size` 截断。
 
 ---
 
@@ -39,7 +42,7 @@ C++ 用例与 Go 测试的对应关系见[测试映射表](tools/cpp_test_cases.
 | `atbus_node` | ✅ 已对齐 | 主体接口存在，所有 P0 Bug 均已修复 | connecting timeout 的 `OnInvalidConnection` 已改为单回调 |
 | `atbus_endpoint` | ✅ 已对齐 | 统计、连接选择、listen 地址管理主体已在；已有 dedicated tests | Node 集成问题已解决；3 项专项测试 |
 | `atbus_connection` | ✅ 已对齐 | 生命周期主体存在；不支持 `mem://` / `shm://` 属设计范围 | 根包已有 `CreateConnection` 公开入口；7 项专项回归测试 |
-| `atbus_connection_context` | ✅ 已对齐 | 握手、HKDF、压缩、主流 cipher、XXTEA、纯 ChaCha20 已在 | 跨语言向量已全覆盖（含纯 ChaCha20） |
+| `atbus_connection_context` | ✅ 已对齐 | 握手（ECDH 与 ML-KEM 系列）、HKDF、压缩、主流 cipher、XXTEA、纯 ChaCha20 已在 | 跨语言向量已全覆盖（含纯 ChaCha20）；ML-KEM-512 不可用 |
 | `atbus_message_handler` | ✅ 已对齐 | 功能面与 C++ 接近；P0-7 / P0-8 均已修复 | 无已知遗留问题 |
 | `atbus_topology` | ✅ 已对齐 | 接口和核心行为已基本对齐 | 保持回归测试即可 |
 | `channel/io_stream` | ✅ 已对齐 | TCP / Unix / pipe 风格 I/O 流能力基本齐 | 无需新增 mem/shm 能力 |
@@ -156,7 +159,9 @@ C++ 用例与 Go 测试的对应关系见[测试映射表](tools/cpp_test_cases.
 | AccessData plaintext / HMAC-SHA256 | ✅ | 已有实现，现有 Go 测试已覆盖一部分跨语言向量 |
 | HKDF-SHA256 | ✅ | 当前实现与 C++ helper 形态一致，保留回归测试即可 |
 | Key exchange: `X25519` / `P-256` / `P-384` / `P-521` | ✅ | 已实现 |
-| AES-CBC / AES-GCM | ✅ | 已实现 |
+| Key exchange: `ML-KEM-768` / `ML-KEM-1024` / `X25519MLKEM768` / `SecP256r1MLKEM768` / `SecP384r1MLKEM1024` | ✅ | 已实现，线格式与 C++ 一致；已与 C++ 节点真实联调（`sample/sample_usage_01` 的 `TestCrossLang_KeyExchange`），并有 OpenSSL 3.5.9 向量（`impl/atbus_kem_openssl_vectors_test.go`） |
+| Key exchange: `ML-KEM-512` | ❌ | Go 标准库 `crypto/mlkem` 无该参数集，回退为 `ATBUS_CRYPTO_KEY_EXCHANGE_NONE` |
+| AES-CBC / AES-GCM | ✅ | 已实现；AES-CBC 只补到块边界，明文为整块时不补，与 C++ 一致 |
 | ChaCha20-Poly1305 / XChaCha20-Poly1305 | ✅ | 已实现 |
 | Zstd / LZ4 / Snappy / Zlib | ✅ | 已实现 |
 | Key renegotiation + handshake confirm | ✅ | server stage / client confirm 流程已在 |
@@ -168,6 +173,7 @@ C++ 用例与 Go 测试的对应关系见[测试映射表](tools/cpp_test_cases.
 - ✅ Go 与 C++ 的跨语言互通基础已经具备，全部算法均有实现；
 - ✅ 算法接口列表已一致：XXTEA 与纯 ChaCha20 均已补齐；
 - ✅ 纯 ChaCha20 的跨语言向量已全覆盖（`TestCrossLangAllEncryptedDataTransformReq` / `TestCrossLangAllEncryptedCustomCmd` 均含 ChaCha20 子 case）；
+- ❌ ML-KEM-512 没有可用实现，支持它需要标准库 `crypto/mlkem` 之外的实现；
 - `mem://` / `shm://` 不应重新纳入范围。
 
 ---
@@ -204,13 +210,16 @@ Go 通过子进程验证 Unix 监听锁在 exec 时关闭、父进程保有锁�
 11. ✅ 多级拓扑路由（`topology_registry_multi_level_route` / `_reverse`）集成测试已补（`atbus_node_msg_extended_test.go`，2 项）；
 12. ✅ 转发失败（`transfer_failed` / `transfer_failed_cross_upstreams`）集成测试已补（`atbus_node_msg_extended_test.go`，2 项）；
 13. ✅ 加密配置集成测试（`crypto_config_*`）全部已补（`atbus_node_msg_extended_test.go`，7 项）：
-    - `crypto_config_key_exchange_algorithms`（4 subtests: X25519/SECP256R1/SECP384R1/SECP521R1）
+    - `crypto_config_key_exchange_algorithms`（9 subtests: X25519/SECP256R1/SECP384R1/SECP521R1 与 5 个 ML-KEM 系列）
     - `crypto_config_cipher_algorithms`（10 subtests: 全部 cipher）
-    - `crypto_config_comprehensive_matrix`（40 subtests: 4 × 10 全组合）
+    - `crypto_config_comprehensive_matrix`（90 subtests: 9 × 10 全组合）
     - `crypto_config_multiple_algorithms`（多算法协商）
     - `crypto_config_upstream_downstream`（上下游加密拓扑）
     - `crypto_config_disabled`（明文回退）
     - `crypto_list_available_algorithms`（算法可用性枚举）
+14. ✅ ML-KEM 系列密钥协商用例已补（`atbus_kem_test.go`，4 项；向量在 `atbus_kem_openssl_vectors_test.go`）：
+    对应 C++ `atbus_connection_context.kem_handshake_renegotiation_and_errors`；
+15. ✅ AES-CBC 填充用例已补（`atbus_connection_context_cbc_test.go`，2 项），跨语言实测见 sample 的 `TestCrossLang_CBCPadding`。
 
 ### 本轮收口结果
 
@@ -229,14 +238,15 @@ Go 通过子进程验证 Unix 监听锁在 exec 时关闭、父进程保有锁�
 | 1. 全部 P0 问题被修复并有对应回归测试 | ✅ 已达成 |
 | 2. `Node` / `Endpoint` / `Connection` 拥有独立测试文件 | ✅ 已达成 |
 | 3. C++ 的全部适用流程可追溯到 Go 测试 | ✅ 由测试映射表和检查脚本核验 |
-| 4. 跨语言算法列表与行为完整对齐或有明确结论 | ✅ 全部算法均有实现与跨语言向量（含纯 ChaCha20） |
+| 4. 跨语言算法列表与行为完整对齐或有明确结论 | ✅ 全部算法均有实现与跨语言向量（含纯 ChaCha20）；ML-KEM 系列 6 个中 5 个已实现，ML-KEM-512 有明确结论（不可用） |
 | 5. 根包公开 API 的创建与删除路径对外可用、可测试 | ✅ 已达成 |
 | 6. 已确认的非 `mem://` / `shm://` API/流程差异（`parse_*` helper、`OnInvalidConnection` timeout 双回调）已关闭 | ✅ 已达成 |
 
 **结论：`libatbus-go` 在排除 `mem://` / `shm://` 的既定范围内，
-已达到“核心接口、核心行为、公开 helper 与跨语言互通对齐，且无已确认遗留差异”的状态。**
+已达到“核心接口、核心行为、公开 helper 与跨语言互通对齐”的状态。**
 全部 P0/P1 主问题已修复，跨语言向量已覆盖，
-加密配置集成测试（4 key exchange × 10 cipher 全矩阵）、多级拓扑路由、
+加密配置集成测试（9 key exchange × 10 cipher 全矩阵）、多级拓扑路由、
 转发失败与跨上游转发失败容错均已通过测试覆盖；
 此前确认的 setup 字符串解析 helper API 缺口，
 以及 connecting timeout 的 `OnInvalidConnection` 双回调，现均已收口。
+已确认的遗留差异：ML-KEM-512 不可用。

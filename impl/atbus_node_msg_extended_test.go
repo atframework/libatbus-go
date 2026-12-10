@@ -433,6 +433,11 @@ func allKeyExchangeAlgorithms() []struct {
 		{"SECP256R1", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP256R1},
 		{"SECP384R1", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP384R1},
 		{"SECP521R1", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP521R1},
+		{"ML-KEM-768", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_768},
+		{"ML-KEM-1024", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_1024},
+		{"X25519MLKEM768", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_X25519_ML_KEM_768},
+		{"SECP256R1MLKEM768", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP256R1_ML_KEM_768},
+		{"SECP384R1MLKEM1024", protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP384R1_ML_KEM_1024},
 	}
 }
 
@@ -795,8 +800,7 @@ func TestNodeMsgParity_CryptoListAvailableAlgorithms(t *testing.T) {
 	kexAlgorithms := allKeyExchangeAlgorithms()
 	t.Logf("Key Exchange Algorithms: %d", len(kexAlgorithms))
 	for _, kex := range kexAlgorithms {
-		curve := keyExchangeCurve(kex.enumVal)
-		available := curve != nil
+		available := keyExchangeSupported(kex.enumVal)
 		t.Logf("  - %s: available=%v", kex.name, available)
 	}
 

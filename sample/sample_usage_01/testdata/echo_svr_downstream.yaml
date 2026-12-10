@@ -10,6 +10,10 @@ atapp:
 
   hostname: "crosslang-test-host"
   bus:
+    # Crypto of the C++ node, off unless the test sets these variables.
+    crypto:
+      key_exchange_type: "${LIBATBUS_GO_UNIT_TEST_CXX_KEY_EXCHANGE:-}"
+      algorithm: ["${LIBATBUS_GO_UNIT_TEST_CXX_CIPHER:-aes-256-gcm}"]
     listen: "ipv4://127.0.0.1:21437"
     subnets: "0/16"
     proxy: "ipv4://127.0.0.1:21438" # Go upstream node address

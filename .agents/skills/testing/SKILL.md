@@ -42,6 +42,8 @@ go test -race ./...
 | `impl/atbus_node_blacklist_test.go`            | Blacklist behavior                      | Blacklist tests       |
 | `impl/atbus_node_fault_tolerant_test.go`       | Fault tolerance                         | Fault tolerance tests |
 | `impl/atbus_connection_context_test.go`        | ECDH, cipher, compression               | ~37 tests             |
+| `impl/atbus_kem_test.go`                       | ML-KEM handshake and wire layout        | 4 tests               |
+| `impl/atbus_connection_context_cbc_test.go`    | AES-CBC padding on the wire             | 2 tests               |
 | `impl/atbus_connection_test.go`                | Connection lifecycle                    | 7 tests               |
 | `impl/atbus_endpoint_test.go`                  | Endpoint behavior                       | 3 tests               |
 | `impl/atbus_topology_test.go`                  | Peer CRUD, relations                    | 9 tests               |
@@ -78,6 +80,10 @@ func TestNodeRegParity_Scenario(t *testing.T) {
 }
 ```
 
+### Unavailable Key Exchange Groups
+
+A key exchange type the build cannot run, ML-KEM-512 today, is a skipped capability. A test that iterates over the types either skips what `keyExchangeSupported()` rejects or asserts the fallback to `ATBUS_CRYPTO_KEY_EXCHANGE_NONE` itself.
+
 ### Time-Driven Testing
 
 Tests use `Proc(now)` with explicit time values instead of wall-clock waits:
@@ -98,6 +104,16 @@ Binary test vectors in `impl/testdata/` and `message_handle/testdata/` ensure Go
 - `*.json` — Expected decoded values
 
 The `tools/testdata_sync_custom_cmd/` tool syncs test vectors from the C++ implementation.
+
+The ML-KEM groups have no binary fixture directory. `impl/atbus_kem_openssl_vectors_test.go` holds handshakes recorded with OpenSSL 3.5.9, one ML-KEM backend of C++ `libatbus`, and `TestKemOpenSslVectors` replays them. Two tests in `sample/sample_usage_01` run against a C++ echo server: `TestCrossLang_KeyExchange` covers every key exchange group in both roles of the handshake, and `TestCrossLang_CBCPadding` sends bodies of every remainder of a block through the AES-CBC ciphers in both directions:
+
+```bash
+cd sample/sample_usage_01
+LIBATBUS_GO_UNIT_TEST_CXX_ECHOSVR_PATH=<atapp_sample_echo_svr> \
+  GOWORK=off go test ./... -run 'TestCrossLang_KeyExchange|TestCrossLang_CBCPadding' -v
+```
+
+Setting `LIBATBUS_GO_UNIT_TEST_CXX_ECHOSVR_PATH` makes the cross-language tests mandatory instead of skipped. `LIBATBUS_GO_UNIT_TEST_CXX_DLL_DIRS` adds directories to the `PATH` of the C++ process.
 
 ### Concurrency Testing
 

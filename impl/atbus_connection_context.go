@@ -162,6 +162,18 @@ func keyExchangeString(k protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE) string {
 		return "SECP384R1"
 	case protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP521R1:
 		return "SECP521R1"
+	case protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_512:
+		return "ML-KEM-512"
+	case protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_768:
+		return "ML-KEM-768"
+	case protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_ML_KEM_1024:
+		return "ML-KEM-1024"
+	case protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_X25519_ML_KEM_768:
+		return "X25519MLKEM768"
+	case protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP256R1_ML_KEM_768:
+		return "SECP256R1MLKEM768"
+	case protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_SECP384R1_ML_KEM_1024:
+		return "SECP384R1MLKEM1024"
 	default:
 		return fmt.Sprintf("UNKNOWN(%d)", k)
 	}
@@ -226,7 +238,7 @@ func compressionAlgorithmToAdapter(c protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE) 
 }
 
 func normalizeKeyExchangeType(k protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE) protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE {
-	if keyExchangeCurve(k) == nil {
+	if !keyExchangeSupported(k) {
 		return protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_NONE
 	}
 	return k
@@ -287,6 +299,11 @@ type CryptoSession struct {
 	privateKey *ecdh.PrivateKey
 	publicKey  *ecdh.PublicKey
 
+	// ML-KEM or hybrid ML-KEM key material; nil for ECDH. kemPublicKey travels in
+	// crypto_handshake_data.public_key: the ek of an initiator, the ct of a responder.
+	kem          *kemExchange
+	kemPublicKey []byte
+
 	// Cipher instances (cached for performance)
 	aeadCipher  cipher.AEAD
 	blockCipher cipher.Block
@@ -310,10 +327,37 @@ func (cs *CryptoSession) IsInitialized() bool {
 	return cs.initialized
 }
 
-// GenerateKeyPair generates a new ECDH key pair for the given key exchange type.
+// GenerateKeyPair generates a new key pair for the given key exchange type: an ECDH
+// pair, or the encapsulation key pair of a ML-KEM group.
 func (cs *CryptoSession) GenerateKeyPair(keyExchange protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE) error {
+	return cs.generateKeyPair(keyExchange, false)
+}
+
+// generateKeyPair sets up one side of a handshake: an ECDH key pair, the key pair of
+// a ML-KEM initiator, or the responder of a ML-KEM group, which owns no key pair and
+// encapsulates against the ek of the peer in ComputeSharedSecret.
+func (cs *CryptoSession) generateKeyPair(keyExchange protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE, responder bool) error {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
+
+	if isKemKeyExchange(keyExchange) {
+		exchange, err := newKemExchange(keyExchange, !responder)
+		if err != nil {
+			return err
+		}
+
+		var publicKey []byte
+		if !responder {
+			if publicKey, err = exchange.generateKeyPair(); err != nil {
+				return err
+			}
+		}
+
+		cs.kem = exchange
+		cs.kemPublicKey = publicKey
+		cs.KeyExchange = keyExchange
+		return nil
+	}
 
 	curve := keyExchangeCurve(keyExchange)
 	if curve == nil {
@@ -332,10 +376,14 @@ func (cs *CryptoSession) GenerateKeyPair(keyExchange protocol.ATBUS_CRYPTO_KEY_E
 	return nil
 }
 
-// GetPublicKey returns the public key bytes.
+// GetPublicKey returns the public key bytes: the ECDH point, or the ek of a ML-KEM
+// initiator and the ct of a ML-KEM responder.
 func (cs *CryptoSession) GetPublicKey() []byte {
 	cs.mu.RLock()
 	defer cs.mu.RUnlock()
+	if cs.kemPublicKey != nil {
+		return cs.kemPublicKey
+	}
 	if cs.publicKey == nil {
 		return nil
 	}
@@ -345,19 +393,32 @@ func (cs *CryptoSession) GetPublicKey() []byte {
 func (cs *CryptoSession) hasPrivateKey() bool {
 	cs.mu.RLock()
 	defer cs.mu.RUnlock()
-	return cs.privateKey != nil
+	// A ML-KEM responder owns no key, it only has to be armed for the handshake.
+	return cs.privateKey != nil || cs.kem != nil
 }
 
 func (cs *CryptoSession) clearPrivateKey() {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	cs.privateKey = nil
+	cs.kem = nil
 }
 
 // ComputeSharedSecret computes the shared secret using the peer's public key.
+// For a ML-KEM responder the peer's public key is the ek to encapsulate to.
 func (cs *CryptoSession) ComputeSharedSecret(peerPublicKeyBytes []byte) ([]byte, error) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
+
+	if cs.kem != nil {
+		if cs.kem.initiator {
+			return cs.kem.decapsulate(peerPublicKeyBytes)
+		}
+		// encapsulate leaves nothing to send when it fails.
+		sharedKey, ciphertext, err := cs.kem.encapsulate(peerPublicKeyBytes)
+		cs.kemPublicKey = ciphertext
+		return sharedKey, err
+	}
 
 	if cs.privateKey == nil {
 		return nil, ErrCryptoNotInitialized
@@ -615,6 +676,7 @@ func (cs *CryptoSession) EncryptWithIVAndAADAppend(dst, plaintext, iv, aad []byt
 
 // EncryptWithIV encrypts data for non-AEAD algorithms that require an IV (e.g., CBC).
 // The IV must be provided by the caller and will not be prepended to ciphertext.
+// A block cipher pads to the next block boundary only, see encryptCBCWithIV.
 func (cs *CryptoSession) EncryptWithIV(plaintext []byte, iv []byte) ([]byte, error) {
 	cs.mu.RLock()
 	defer cs.mu.RUnlock()
@@ -715,7 +777,11 @@ func (cs *CryptoSession) encryptCBC(plaintext []byte) ([]byte, error) {
 	return result, nil
 }
 
-// encryptCBCWithIV encrypts using CBC mode with PKCS#7 padding and caller-provided IV.
+// encryptCBCWithIV encrypts using CBC mode and a caller-provided IV. It pads like C++
+// pack_message: up to the next block boundary, with the padding count, and a plaintext of
+// a whole number of blocks gets no padding block. That plaintext is encrypted right from
+// the input, without a padded copy. The receiver cuts the padding off with the sizes of
+// the message head, see decryptCBCWithIV.
 // Caller must hold the lock.
 func (cs *CryptoSession) encryptCBCWithIV(plaintext []byte, iv []byte) ([]byte, error) {
 	if cs.blockCipher == nil {
@@ -727,12 +793,15 @@ func (cs *CryptoSession) encryptCBCWithIV(plaintext []byte, iv []byte) ([]byte, 
 		return nil, fmt.Errorf("%w: expected %d, got %d", ErrCryptoInvalidIVSize, blockSize, len(iv))
 	}
 
-	// Apply PKCS#7 padding
-	padding := blockSize - (len(plaintext) % blockSize)
-	padded := make([]byte, len(plaintext)+padding)
-	copy(padded, plaintext)
-	for i := len(plaintext); i < len(padded); i++ {
-		padded[i] = byte(padding)
+	// Pad to the block boundary
+	padded := plaintext
+	if remainder := len(plaintext) % blockSize; remainder != 0 {
+		padded = make([]byte, len(plaintext)+blockSize-remainder)
+		copy(padded, plaintext)
+		padding := byte(len(padded) - len(plaintext))
+		for i := len(plaintext); i < len(padded); i++ {
+			padded[i] = padding
+		}
 	}
 
 	// Encrypt
@@ -908,6 +977,9 @@ func (cs *CryptoSession) DecryptWithIVAndAAD(ciphertext []byte, iv []byte, aad [
 
 // DecryptWithIV decrypts data for non-AEAD algorithms that require an IV (e.g., CBC).
 // The IV must be provided by the caller and is not expected to be prepended to ciphertext.
+// The plaintext of a block cipher keeps its padding, which cannot be told from its last
+// bytes: the caller cuts it off with the size the sender reported. UnpackMessage uses the
+// sizes of the message head for it.
 func (cs *CryptoSession) DecryptWithIV(ciphertext []byte, iv []byte) ([]byte, error) {
 	cs.mu.RLock()
 	defer cs.mu.RUnlock()
@@ -1008,7 +1080,10 @@ func (cs *CryptoSession) decryptCBC(ciphertext []byte) ([]byte, error) {
 	return plaintext[:len(plaintext)-padding], nil
 }
 
-// decryptCBCWithIV decrypts using CBC mode and removes PKCS#7 padding with caller-provided IV.
+// decryptCBCWithIV decrypts using CBC mode with a caller-provided IV. The plaintext keeps
+// its padding, a block cipher pads to the block boundary only, see encryptCBCWithIV. The
+// padding cannot be told from the last bytes of the plaintext, so it is never removed
+// here: the caller cuts it off with the size the sender reported.
 // Caller must hold the lock.
 func (cs *CryptoSession) decryptCBCWithIV(ciphertext []byte, iv []byte) ([]byte, error) {
 	if cs.blockCipher == nil {
@@ -1020,10 +1095,6 @@ func (cs *CryptoSession) decryptCBCWithIV(ciphertext []byte, iv []byte) ([]byte,
 		return nil, fmt.Errorf("%w: expected %d, got %d", ErrCryptoInvalidIVSize, blockSize, len(iv))
 	}
 
-	if len(ciphertext) < blockSize {
-		return nil, fmt.Errorf("%w: ciphertext too short", ErrCryptoDecryptFailed)
-	}
-
 	if len(ciphertext)%blockSize != 0 {
 		return nil, fmt.Errorf("%w: invalid ciphertext length", ErrCryptoDecryptFailed)
 	}
@@ -1033,24 +1104,7 @@ func (cs *CryptoSession) decryptCBCWithIV(ciphertext []byte, iv []byte) ([]byte,
 	mode := cipher.NewCBCDecrypter(cs.blockCipher, iv)
 	mode.CryptBlocks(plaintext, ciphertext)
 
-	// Remove PKCS#7 padding
-	if len(plaintext) == 0 {
-		return nil, fmt.Errorf("%w: invalid padding", ErrCryptoDecryptFailed)
-	}
-
-	padding := int(plaintext[len(plaintext)-1])
-	if padding <= 0 || padding > blockSize {
-		return nil, fmt.Errorf("%w: invalid padding value", ErrCryptoDecryptFailed)
-	}
-
-	// Verify padding
-	for i := len(plaintext) - padding; i < len(plaintext); i++ {
-		if plaintext[i] != byte(padding) {
-			return nil, fmt.Errorf("%w: invalid padding bytes", ErrCryptoDecryptFailed)
-		}
-	}
-
-	return plaintext[:len(plaintext)-padding], nil
+	return plaintext, nil
 }
 
 // decryptChaCha20 decrypts using the pure ChaCha20 stream cipher.
@@ -1509,9 +1563,10 @@ func (cc *ConnectionContext) ProcessHandshakeData(peerData *CryptoHandshakeData)
 	// Negotiate KDF
 	kdf := NegotiateKDF(cc.supportedKDFTypes, peerData.KDFTypes)
 
-	// Generate key pair if not already done
+	// Generate key pair if not already done. This side answers the handshake, so it is
+	// the responder of a ML-KEM group.
 	if !cc.handshakeCrypto.hasPrivateKey() {
-		if err := cc.handshakeCrypto.GenerateKeyPair(keyExchange); err != nil {
+		if err := cc.handshakeCrypto.generateKeyPair(keyExchange, true); err != nil {
 			return err
 		}
 	}
@@ -1550,7 +1605,7 @@ func (cc *ConnectionContext) NegotiateCompressionWithPeer(peerAlgorithms []proto
 	return cc.compression.SetAlgorithm(algorithm)
 }
 
-// HandshakeGenerateSelfKey generates the local ECDH key pair for handshake.
+// HandshakeGenerateSelfKey generates the local key material for the handshake.
 // In client mode, peerSequenceId should be 0 to generate a new sequence.
 // In server mode, peerSequenceId should be the peer's handshake sequence.
 // Mirrors C++ connection_context::handshake_generate_self_key.
@@ -1576,8 +1631,9 @@ func (cc *ConnectionContext) HandshakeGenerateSelfKey(peerSequenceId uint64) err
 		cc.handshakeSequence = peerSequenceId
 	}
 
-	// Generate key pair using the configured key exchange algorithm
-	if err := cc.handshakeCrypto.GenerateKeyPair(cc.cryptoKeyExchangeAlgorithm); err != nil {
+	// Generate key pair using the configured key exchange algorithm. The side that
+	// answers with the sequence of the peer is the responder of a ML-KEM group.
+	if err := cc.handshakeCrypto.generateKeyPair(cc.cryptoKeyExchangeAlgorithm, peerSequenceId != 0); err != nil {
 		return error_code.EN_ATBUS_ERR_CRYPTO_HANDSHAKE_MAKE_KEY_PAIR
 	}
 
@@ -1643,12 +1699,15 @@ func (cc *ConnectionContext) HandshakeReadPeerKey(peerPubKey *protocol.CryptoHan
 		return error_code.EN_ATBUS_ERR_CRYPTO_HANDSHAKE_NO_AVAILABLE_ALGORITHM
 	}
 
-	// The C++ crypto backend encodes the ECDH point as a TLS ECPoint.
 	publicKey := peerPubKey.GetPublicKey()
-	if len(publicKey) < 2 || int(publicKey[0]) != len(publicKey)-1 {
-		return error_code.EN_ATBUS_ERR_CRYPTO_HANDSHAKE_READ_PEER_KEY
+	if !isKemKeyExchange(cc.cryptoKeyExchangeAlgorithm) {
+		// The C++ crypto backend encodes the ECDH point as a TLS ECPoint.
+		if len(publicKey) < 2 || int(publicKey[0]) != len(publicKey)-1 {
+			return error_code.EN_ATBUS_ERR_CRYPTO_HANDSHAKE_READ_PEER_KEY
+		}
+		publicKey = publicKey[1:]
 	}
-	sharedSecret, err := cc.handshakeCrypto.ComputeSharedSecret(publicKey[1:])
+	sharedSecret, err := cc.handshakeCrypto.ComputeSharedSecret(publicKey)
 	if err != nil {
 		return error_code.EN_ATBUS_ERR_CRYPTO_HANDSHAKE_MAKE_SECRET
 	}
@@ -1715,7 +1774,12 @@ func (cc *ConnectionContext) HandshakeWriteSelfPublicKey(
 		selfPubKey.KdfType = slices.Clone(cc.supportedKDFTypes)
 	}
 	selfPubKey.Algorithms = slices.Clone(supportedCryptoAlgorithms)
-	selfPubKey.PublicKey = append([]byte{byte(len(pubKey))}, pubKey...)
+	if isKemKeyExchange(cc.cryptoKeyExchangeAlgorithm) {
+		// The ML-KEM ek and ct travel raw.
+		selfPubKey.PublicKey = slices.Clone(pubKey)
+	} else {
+		selfPubKey.PublicKey = append([]byte{byte(len(pubKey))}, pubKey...)
+	}
 	if cc.writeCrypto.IsInitialized() {
 		selfPubKey.IvSize = cc.writeCrypto.IVSize
 		if cryptoAlgorithmIsAEAD(cc.writeCrypto.Algorithm) {
@@ -2225,6 +2289,8 @@ func (cc *ConnectionContext) UnpackMessage(m *types.Message, input []byte, maxBo
 				if len(iv) != ivSize {
 					return error_code.EN_ATBUS_ERR_CRYPTO_DECRYPT
 				}
+				// The padding of a block cipher stays in the plaintext: body_size below, or
+				// the size of the compressed data, cuts it off.
 				decrypted, err := cc.readCrypto.DecryptWithIV(nextBlock, iv)
 				if err != nil {
 					return error_code.EN_ATBUS_ERR_CRYPTO_DECRYPT
