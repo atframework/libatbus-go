@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -1756,6 +1757,50 @@ func TestIoStreamEventHandleSet(t *testing.T) {
 	// Invalid event type should return nil
 	assert.Nil(t, ch.GetEventHandleSet().GetCallback(-1))
 	assert.Nil(t, ch.GetEventHandleSet().GetCallback(IoStreamCallbackEventTypeMax))
+}
+
+// TestIoStreamEventHandleSetConcurrentSetAndGet mirrors a channel firing callbacks on its read
+// goroutine while the node sets the callbacks of the accepted connection on its own loop. The
+// race detector reports an unsynchronized access; without it, a read returns nil until the first
+// callback is set and one of the set callbacks from then on.
+func TestIoStreamEventHandleSetConcurrentSetAndGet(t *testing.T) {
+	var handles types.IoStreamCallbackEventHandleSet
+	first := func(types.IoStreamChannel, types.IoStreamConnection, int32, interface{}, bool) {}
+	second := func(types.IoStreamChannel, types.IoStreamConnection, int32, interface{}, bool) {}
+	codeOf := func(callback types.IoStreamCallbackFunc) uintptr {
+		return reflect.ValueOf(callback).Pointer()
+	}
+
+	const rounds = 10000
+	var setter sync.WaitGroup
+	setter.Add(1)
+	go func() {
+		defer setter.Done()
+		for i := 0; i < rounds; i++ {
+			if i%2 == 0 {
+				handles.SetCallback(IoStreamCallbackEventTypeReceived, first)
+			} else {
+				handles.SetCallback(IoStreamCallbackEventTypeReceived, second)
+			}
+		}
+	}()
+
+	set := false
+	for i := 0; i < rounds; i++ {
+		callback := handles.GetCallback(IoStreamCallbackEventTypeReceived)
+		if !set {
+			if callback == nil {
+				continue
+			}
+			set = true
+		}
+		require.NotNil(t, callback)
+		code := codeOf(callback)
+		assert.True(t, code == codeOf(first) || code == codeOf(second), "callback of an unknown source")
+		callback(nil, nil, 0, nil, false)
+	}
+	setter.Wait()
+	assert.Equal(t, codeOf(second), codeOf(handles.GetCallback(IoStreamCallbackEventTypeReceived)))
 }
 
 // ============================================================================

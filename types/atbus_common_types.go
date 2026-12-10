@@ -3,6 +3,7 @@ package libatbus_types
 import (
 	"context"
 	"sort"
+	"sync/atomic"
 	"time"
 
 	buffer "github.com/atframework/libatbus-go/buffer"
@@ -296,8 +297,13 @@ const (
 // the channel reuses right away, so anyone who keeps it has to copy it.
 type IoStreamCallbackFunc func(channel IoStreamChannel, conn IoStreamConnection, status int32, privData interface{}, privDataOwned bool)
 
+// IoStreamCallbackEventHandleSet holds the callbacks of a stream channel or of one of its
+// connections. The channel fires them on its I/O goroutines while its owner may set one from
+// another goroutine, for example the callbacks of an accepted connection on the loop of a node,
+// so a set is safe for concurrent use: an event runs the callback that is set when the channel
+// fires it.
 type IoStreamCallbackEventHandleSet struct {
-	callbacks [IoStreamCallbackEventType_Max]IoStreamCallbackFunc
+	callbacks [IoStreamCallbackEventType_Max]atomic.Pointer[IoStreamCallbackFunc]
 }
 
 // GetCallback returns the callback for the specified event type.
@@ -305,7 +311,11 @@ func (h *IoStreamCallbackEventHandleSet) GetCallback(eventType IoStreamCallbackE
 	if eventType < 0 || eventType >= IoStreamCallbackEventType_Max {
 		return nil
 	}
-	return h.callbacks[eventType]
+	callback := h.callbacks[eventType].Load()
+	if callback == nil {
+		return nil
+	}
+	return *callback
 }
 
 // SetCallback sets the callback for the specified event type.
@@ -313,7 +323,7 @@ func (h *IoStreamCallbackEventHandleSet) SetCallback(eventType IoStreamCallbackE
 	if eventType < 0 || eventType >= IoStreamCallbackEventType_Max {
 		return
 	}
-	h.callbacks[eventType] = callback
+	h.callbacks[eventType].Store(&callback)
 }
 
 type IoStreamConnectionFlag uint16

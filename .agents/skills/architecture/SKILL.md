@@ -76,7 +76,13 @@ Run node state operations on the same loop as Poll and Proc.
    - `addPingTimer`/`removePingTimer` called from I/O goroutine disconnect path
    - `processPingTimers` and `Node.Reset()` run on main goroutine
 
-3. **Snapshot-and-release pattern** (deadlock prevention):
+3. **Stream callback set** (`atomic.Pointer` per callback):
+   - `types.IoStreamCallbackEventHandleSet` holds one callback per event type
+   - The channel fires them on its I/O goroutines, the owner may set a
+     connection callback from the node loop (`OnNewConnection`)
+   - An event runs the callback that is set when the channel fires it
+
+4. **Snapshot-and-release pattern** (deadlock prevention):
 
    ```go
    ep.mu.Lock()
