@@ -77,11 +77,6 @@ type sendState struct {
 	signal *eventSignal
 }
 
-func (st *sendState) onNewConnection(_ types.Node, conn types.Connection) error_code.ErrorType {
-	st.signal.watch(conn)
-	return error_code.EN_ATBUS_ERR_SUCCESS
-}
-
 func (st *sendState) onCloseConnection(_ types.Node, _ types.Endpoint, conn types.Connection) error_code.ErrorType {
 	// A closed connection ends the stream: the benchmark never closes one on its own.
 	if st.verbose {
@@ -178,8 +173,7 @@ func sendMain(opts sendOptions) (*benchReport, error) {
 	}
 	defer node.Reset()
 
-	st := &sendState{verbose: opts.verbose, signal: newEventSignal()}
-	node.SetEventHandleOnNewConnection(st.onNewConnection)
+	st := &sendState{verbose: opts.verbose, signal: newEventSignal(node)}
 	node.SetEventHandleOnCloseConnection(st.onCloseConnection)
 
 	// Listening makes this node advertise an address, so the peer's connect-back builds the

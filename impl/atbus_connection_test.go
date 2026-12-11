@@ -158,6 +158,36 @@ func TestOnIoStreamWrittenTracksSuccessfulWriteStatistics(t *testing.T) {
 	assert.Equal(t, uint64(0), conn.GetStatistic().PushFailedSize)
 }
 
+func TestDispatchWrittenBatchPreservesLoopBudgetAndWakeup(t *testing.T) {
+	var n Node
+	require.Zero(t, n.Init(0x3005, nil))
+	t.Cleanup(func() { n.Reset() })
+	n.configure.LoopTimes = 2
+	conn := CreateConnection(&n, "ipv4://127.0.0.1:0", false)
+	require.NotNil(t, conn)
+	ioConn := &connectionTestIoStreamConn{address: conn.GetAddress()}
+	ioConn.SetPrivateData(conn)
+	wakeup := make(chan struct{}, 1)
+	n.SetIoStreamEventWakeup(wakeup)
+
+	handles := n.GetIoStreamChannel().GetEventHandleSet()
+	batch := handles.GetWrittenBatchCallback()
+	require.NotNil(t, batch)
+	batch(ioConn, []int{3, 6, 4}, 13)
+	require.Len(t, wakeup, 1)
+	require.Len(t, n.ioStreamEvents, 1)
+	handles.GetCallback(types.IoStreamCallbackEventType_Written)(n.GetIoStreamChannel(), ioConn, 0, []byte("last"), false)
+
+	n.dispatchIoStreamEvents()
+	require.Equal(t, uint64(2), conn.GetStatistic().PushSuccessTimes)
+	require.Equal(t, uint64(9), conn.GetStatistic().PushSuccessSize)
+	require.Len(t, n.ioStreamEvents, 1)
+	n.dispatchIoStreamEvents()
+	require.Equal(t, uint64(4), conn.GetStatistic().PushSuccessTimes)
+	require.Equal(t, uint64(17), conn.GetStatistic().PushSuccessSize)
+	require.Empty(t, n.ioStreamWriteTail.sizes)
+}
+
 func TestOnIoStreamWrittenTracksFailedWriteStatistics(t *testing.T) {
 	// Arrange
 	var n Node

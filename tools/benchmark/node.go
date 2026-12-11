@@ -16,7 +16,6 @@ import (
 
 	utils_log "github.com/atframework/atframe-utils-go/log"
 	libatbus "github.com/atframework/libatbus-go"
-	io_stream "github.com/atframework/libatbus-go/channel/io_stream"
 	error_code "github.com/atframework/libatbus-go/error_code"
 	types "github.com/atframework/libatbus-go/types"
 )
@@ -71,54 +70,17 @@ func pump(node types.Node) int32 {
 // flags; it is also the polling fallback where the event signal could not be registered.
 const eventWaitTimeout = 200 * time.Millisecond
 
-// eventSignal wakes the node loop once the I/O goroutines queued an event for it.
-//
-// libatbus-go has no blocking poll. A loop that polls would burn a core while idle, and one
-// that sleeps between polls delays every event: with large payloads the read goroutine needs
-// longer for a message than the node loop, so a fixed sleep per message would cap the
-// throughput, and a sender that slept while its queue is full would also stall its write
-// goroutine, whose written callbacks block until the loop drains the event queue. The signal
-// is registered as the connection-level callback of every io_stream connection instead. The
-// channel invokes it right after the node's own callback has queued the event, which gives the
-// loop the blocking wait of the C++ event loop.
+// eventSignal wakes the node loop after the I/O goroutines enqueue an event.
 type eventSignal struct {
 	tokens chan struct{}
 }
 
-func newEventSignal() *eventSignal {
-	return &eventSignal{tokens: make(chan struct{}, 1)}
-}
-
-// notify is the callback the I/O goroutines run; wake-ups coalesce into one pending token.
-func (s *eventSignal) notify(types.IoStreamChannel, types.IoStreamConnection, int32, interface{}, bool) {
-	select {
-	case s.tokens <- struct{}{}:
-	default:
+func newEventSignal(node types.Node) *eventSignal {
+	signal := &eventSignal{tokens: make(chan struct{}, 1)}
+	if stream, ok := node.(interface{ SetIoStreamEventWakeup(chan<- struct{}) }); ok {
+		stream.SetIoStreamEventWakeup(signal.tokens)
 	}
-}
-
-// watch registers the wake-up callback for the received, written and disconnected events of
-// the io_stream connection behind a libatbus connection. The node itself only uses the
-// channel-level callbacks, so the connection-level ones are free.
-func (s *eventSignal) watch(conn types.Connection) {
-	stream, ok := conn.(interface {
-		GetIoStreamConnection() *io_stream.IoStreamConnection
-	})
-	if !ok {
-		return
-	}
-	ioConn := stream.GetIoStreamConnection()
-	if ioConn == nil {
-		return
-	}
-	handles := ioConn.GetEventHandleSet()
-	for _, kind := range [...]types.IoStreamCallbackEventType{
-		types.IoStreamCallbackEventType_Received,
-		types.IoStreamCallbackEventType_Disconnected,
-		types.IoStreamCallbackEventType_Written,
-	} {
-		handles.SetCallback(kind, s.notify)
-	}
+	return signal
 }
 
 // wait blocks until an event was queued or the timeout passed.

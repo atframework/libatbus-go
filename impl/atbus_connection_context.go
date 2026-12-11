@@ -1958,12 +1958,9 @@ func (cc *ConnectionContext) PackMessage(m *types.Message, protocolVersion int32
 }
 
 func (cc *ConnectionContext) packMessage(m *types.Message, protocolVersion int32, maxBodySize int, level compression.Level, headroom int) (*buffer.StaticBufferBlock, error_code.ErrorType) {
-	cc.mu.RLock()
-	if cc.closing {
-		cc.mu.RUnlock()
+	if cc.IsClosing() {
 		return nil, error_code.EN_ATBUS_ERR_CHANNEL_CLOSING
 	}
-	cc.mu.RUnlock()
 
 	if m == nil {
 		return nil, error_code.EN_ATBUS_ERR_PARAMS
@@ -1976,23 +1973,11 @@ func (cc *ConnectionContext) packMessage(m *types.Message, protocolVersion int32
 		bodySize = proto.Size(body)
 	}
 
-	// Determine compression and crypto algorithms based on message type
-	compressionAlg := protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE_ATBUS_COMPRESSION_ALGORITHM_NONE
-	cryptoAlg := protocol.ATBUS_CRYPTO_ALGORITHM_TYPE_ATBUS_CRYPTO_ALGORITHM_NONE
-
-	bodyType := m.GetBodyType()
-	if allowCrypto(bodyType) && cc.writeCrypto.IsInitialized() {
-		cryptoAlg = cc.writeCrypto.Algorithm
-	}
-	if allowCompress(bodyType, bodySize) {
-		compressionAlg = cc.compression.GetAlgorithm()
-	}
+	compressionAlg, cryptoAlg := cc.messagePackAlgorithms(m.GetBodyType(), bodySize)
 
 	// Check body size limits
-	if maxBodySize > 0 && bodySize > maxBodySize {
-		if uint64(bodySize-maxBodySize) > types.ATBUS_MACRO_MAX_FRAME_HEADER || userPayloadSize(body, bodySize) > maxBodySize {
-			return nil, error_code.EN_ATBUS_ERR_INVALID_SIZE
-		}
+	if maxBodySize > 0 && bodySize > maxBodySize && exceedsMessageBodyLimit(maxBodySize, bodySize, userPayloadSize(body, bodySize)) {
+		return nil, error_code.EN_ATBUS_ERR_INVALID_SIZE
 	}
 
 	// Set head fields
@@ -2011,6 +1996,26 @@ func (cc *ConnectionContext) packMessage(m *types.Message, protocolVersion int32
 	}
 
 	return cc.packMessageWith(m, compressionAlg, cryptoAlg, level, headroom)
+}
+
+func exceedsMessageBodyLimit(maxBodySize, bodySize, payloadSize int) bool {
+	return maxBodySize > 0 && bodySize > maxBodySize &&
+		(uint64(bodySize-maxBodySize) > types.ATBUS_MACRO_MAX_FRAME_HEADER || payloadSize > maxBodySize)
+}
+
+func (cc *ConnectionContext) messagePackAlgorithms(bodyType types.MessageBodyType, bodySize int) (
+	protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE, protocol.ATBUS_CRYPTO_ALGORITHM_TYPE,
+) {
+	compressionAlg := protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE_ATBUS_COMPRESSION_ALGORITHM_NONE
+	cryptoAlg := protocol.ATBUS_CRYPTO_ALGORITHM_TYPE_ATBUS_CRYPTO_ALGORITHM_NONE
+
+	if allowCrypto(bodyType) && cc.writeCrypto.IsInitialized() {
+		cryptoAlg = cc.writeCrypto.Algorithm
+	}
+	if allowCompress(bodyType, bodySize) {
+		compressionAlg = cc.compression.GetAlgorithm()
+	}
+	return compressionAlg, cryptoAlg
 }
 
 // packMessageOrigin packs a message without compression or encryption.

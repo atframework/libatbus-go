@@ -303,7 +303,12 @@ type IoStreamCallbackFunc func(channel IoStreamChannel, conn IoStreamConnection,
 // so a set is safe for concurrent use: an event runs the callback that is set when the channel
 // fires it.
 type IoStreamCallbackEventHandleSet struct {
-	callbacks [IoStreamCallbackEventType_Max]atomic.Pointer[IoStreamCallbackFunc]
+	callbacks [IoStreamCallbackEventType_Max]atomic.Pointer[ioStreamCallback]
+}
+
+type ioStreamCallback struct {
+	single       IoStreamCallbackFunc
+	writtenBatch func(IoStreamConnection, []int, int)
 }
 
 // GetCallback returns the callback for the specified event type.
@@ -315,7 +320,7 @@ func (h *IoStreamCallbackEventHandleSet) GetCallback(eventType IoStreamCallbackE
 	if callback == nil {
 		return nil
 	}
-	return *callback
+	return callback.single
 }
 
 // SetCallback sets the callback for the specified event type.
@@ -323,7 +328,23 @@ func (h *IoStreamCallbackEventHandleSet) SetCallback(eventType IoStreamCallbackE
 	if eventType < 0 || eventType >= IoStreamCallbackEventType_Max {
 		return
 	}
-	h.callbacks[eventType].Store(&callback)
+	h.callbacks[eventType].Store(&ioStreamCallback{single: callback})
+}
+
+// SetWrittenCallbacks installs the per-frame fallback and the batch handler together.
+// A subsequent SetCallback for Written disables the batch handler.
+func (h *IoStreamCallbackEventHandleSet) SetWrittenCallbacks(single IoStreamCallbackFunc, batch func(IoStreamConnection, []int, int)) {
+	h.callbacks[IoStreamCallbackEventType_Written].Store(&ioStreamCallback{single: single, writtenBatch: batch})
+}
+
+// GetWrittenBatchCallback returns the handler for successful merged writes.
+// The caller transfers the slice of payload lengths and supplies their sum.
+func (h *IoStreamCallbackEventHandleSet) GetWrittenBatchCallback() func(IoStreamConnection, []int, int) {
+	callback := h.callbacks[IoStreamCallbackEventType_Written].Load()
+	if callback == nil {
+		return nil
+	}
+	return callback.writtenBatch
 }
 
 type IoStreamConnectionFlag uint16

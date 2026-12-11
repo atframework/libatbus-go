@@ -783,8 +783,7 @@ func (c *IoStreamChannel) collectSmallWrites(conn *IoStreamConnection, first []b
 	return frames
 }
 
-// writeMergedFramesAndNotify merges multiple frames into a single write syscall
-// and fires written callbacks for each original frame afterward.
+// writeMergedFramesAndNotify writes merged frames and reports completion after the last byte.
 // This matches the C++ io_stream_try_write small-buffer merge optimization.
 func (c *IoStreamChannel) writeMergedFramesAndNotify(conn *IoStreamConnection, frames [][]byte) bool {
 	conn.SetFlag(IoStreamConnectionFlagWriting, true)
@@ -820,12 +819,26 @@ func (c *IoStreamChannel) writeMergedFramesAndNotify(conn *IoStreamConnection, f
 
 	conn.SetFlag(IoStreamConnectionFlagWriting, false)
 
-	// Fire written callbacks for each original frame
+	c.notifyMergedWrite(conn, frames)
+	return true
+}
+
+func (c *IoStreamChannel) notifyMergedWrite(conn *IoStreamConnection, frames [][]byte) {
+	batch := c.eventHandleSet.GetWrittenBatchCallback()
+	if batch != nil && conn.eventHandleSet.GetCallback(IoStreamCallbackEventTypeWritten) == nil {
+		sizes := make([]int, len(frames))
+		total := 0
+		for i, frame := range frames {
+			sizes[i] = len(extractFramePayload(frame))
+			total += sizes[i]
+		}
+		batch(conn, sizes, total)
+		return
+	}
+
 	for _, frame := range frames {
 		c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, 0, extractFramePayload(frame), false)
 	}
-
-	return true
 }
 
 func extractFramePayload(frame []byte) []byte {

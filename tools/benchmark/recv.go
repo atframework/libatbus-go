@@ -121,7 +121,6 @@ func (st *recvState) onNewConnection(_ types.Node, conn types.Connection) error_
 	if st.opts.perConn {
 		st.connStats[conn] = &connStat{}
 	}
-	st.signal.watch(conn)
 	return error_code.EN_ATBUS_ERR_SUCCESS
 }
 
@@ -252,7 +251,7 @@ func recvMain(opts recvOptions) (*benchReport, error) {
 		opts:      opts,
 		live:      map[types.Connection]struct{}{},
 		connStats: map[types.Connection]*connStat{},
-		signal:    newEventSignal(),
+		signal:    newEventSignal(node),
 	}
 	node.SetEventHandleOnForwardRequest(st.onMessage)
 	node.SetEventHandleOnNewConnection(st.onNewConnection)

@@ -7,12 +7,15 @@
 package libatbus_impl
 
 import (
+	"bytes"
 	"fmt"
+	"math"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
 
 	buffer "github.com/atframework/libatbus-go/buffer"
+	io_stream "github.com/atframework/libatbus-go/channel/io_stream"
 	error_code "github.com/atframework/libatbus-go/error_code"
 	protocol "github.com/atframework/libatbus-go/protocol"
 	types "github.com/atframework/libatbus-go/types"
@@ -21,6 +24,123 @@ import (
 )
 
 const packTestMaxBodySize = 2 * 1024 * 1024
+
+func TestPackPlainDataTransformMatchesProto(t *testing.T) {
+	const version = int32(protocol.ATBUS_PROTOCOL_CONST_ATBUS_PROTOCOL_VERSION)
+	const requireResponse = uint32(protocol.ATBUS_FORWARD_DATA_FLAG_TYPE_FORWARD_DATA_FLAG_REQUIRE_RSP)
+	for _, tc := range []struct {
+		name string
+		req  dataTransformRequest
+	}{
+		{"default fields", dataTransformRequest{}},
+		{"distinct fields", dataTransformRequest{
+			version: version, appType: 10001, sequence: 16384, from: 127, to: 128,
+			flags: requireResponse, content: []byte{0x00, 0x80, 0xff},
+		}},
+		{"zero source and packed router", dataTransformRequest{
+			version: version, appType: -1, sequence: 127, to: 16383, content: []byte{},
+		}},
+		{"zero destination and sequence", dataTransformRequest{
+			version: version, appType: math.MinInt32, from: 128, flags: 128, content: []byte{0x00},
+		}},
+		{"wide fields", dataTransformRequest{
+			version: version, appType: math.MaxInt32, sequence: math.MaxUint64, from: 1 << 63,
+			to: math.MaxUint64 - 1, flags: math.MaxUint32, content: []byte{0xff},
+		}},
+		{"wide version", dataTransformRequest{
+			version: math.MinInt32, sequence: 128, from: 16383, to: 16384, flags: 127,
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkPlainDataTransformWire(t, tc.req)
+		})
+	}
+	// With only router and content set, these lengths cross varint boundaries
+	// in the content, ForwardData wrapper, and MessageHead.body_size.
+	for _, size := range []int{
+		0, 1, 120, 121, 122, 123, 127, 128, 200, 1023, 1024,
+		16374, 16375, 16377, 16378, 16383, 16384, 307200, packTestMaxBodySize,
+	} {
+		t.Run(fmt.Sprintf("payload=%d", size), func(t *testing.T) {
+			checkPlainDataTransformWire(t, dataTransformRequest{version: version, content: packTestBytes(size)})
+		})
+	}
+}
+
+func FuzzPackPlainDataTransformMatchesProto(f *testing.F) {
+	f.Add(int32(0), int32(0), uint64(0), uint64(0), uint64(0), uint32(0), []byte{})
+	f.Add(int32(protocol.ATBUS_PROTOCOL_CONST_ATBUS_PROTOCOL_VERSION), int32(-10001),
+		uint64(math.MaxUint64), uint64(128), uint64(16383), uint32(math.MaxUint32), packTestBytes(128))
+	f.Fuzz(func(t *testing.T, version, appType int32, sequence, from, to uint64, flags uint32, content []byte) {
+		if len(content) > 64*1024 {
+			t.Skip("large payloads are covered by the deterministic cases")
+		}
+		checkPlainDataTransformWire(t, dataTransformRequest{
+			version: version, appType: appType, sequence: sequence, from: from, to: to,
+			flags: flags, content: content,
+		})
+	})
+}
+
+func checkPlainDataTransformWire(t *testing.T, r dataTransformRequest) {
+	t.Helper()
+	ctx := NewConnectionContext(protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_NONE)
+	conn := &Connection{connectionContext: ctx, ioStreamConnection: &io_stream.IoStreamConnection{}, status: types.ConnectionState_Connected}
+
+	// Build the reference from generated types independently of the optimized sender.
+	wantBody := &protocol.MessageBody{MessageType: &protocol.MessageBody_DataTransformReq{
+		DataTransformReq: &protocol.ForwardData{
+			From: r.from, To: r.to, Router: []uint64{r.from}, Content: r.content, Flags: r.flags,
+		},
+	}}
+	bodyBytes, err := proto.Marshal(wantBody)
+	require.NoError(t, err)
+	wantHead := &protocol.MessageHead{
+		Version: r.version, Type: r.appType, Sequence: r.sequence, SourceBusId: r.from, BodySize: uint64(len(bodyBytes)),
+	}
+	headBytes, err := proto.Marshal(wantHead)
+	require.NoError(t, err)
+	headPrefixSize := buffer.VintEncodedSize(uint64(len(headBytes)))
+	wantWire := make([]byte, headPrefixSize, headPrefixSize+len(headBytes)+len(bodyBytes))
+	require.Equal(t, headPrefixSize, buffer.WriteVint(uint64(len(headBytes)), wantWire))
+	wantWire = append(wantWire, headBytes...)
+	wantWire = append(wantWire, bodyBytes...)
+
+	limit := len(r.content)
+	generic, code := ctx.PackMessage(r.message(), r.version, limit)
+	require.Zero(t, code)
+	require.True(t, bytes.Equal(wantWire, generic.UsedSpan()), "generic pack differs from the Protobuf reference")
+	specialized := conn.tryPackPlainDataTransform(&r, limit)
+	require.NotNil(t, specialized)
+	require.NotNil(t, specialized.UsedSpanWithPrefix(io_stream.MaxFrameHeaderSize))
+	require.True(t, bytes.Equal(wantWire, specialized.UsedSpan()), "specialized pack differs from the Protobuf reference")
+
+	decoded := types.NewMessage()
+	require.Zero(t, ctx.UnpackMessage(decoded, specialized.UsedSpan(), limit))
+	require.True(t, proto.Equal(wantHead, decoded.GetHead()), "decoded header differs from the Protobuf reference")
+	require.True(t, proto.Equal(wantBody, decoded.GetBody()), "decoded body differs from the Protobuf reference")
+}
+
+func TestPackPlainDataTransformFallback(t *testing.T) {
+	ctx := NewConnectionContext(protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE_ATBUS_CRYPTO_KEY_EXCHANGE_NONE)
+	conn := &Connection{connectionContext: ctx, ioStreamConnection: &io_stream.IoStreamConnection{}, status: types.ConnectionState_Connected}
+	r := dataTransformRequest{version: 6, appType: 10001, sequence: 1, from: 1, to: 2, content: packTestBytes(1024)}
+	require.Nil(t, conn.tryPackPlainDataTransform(&r, len(r.content)-1))
+
+	require.NoError(t, ctx.GetCompression().SetAlgorithm(protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE_ATBUS_COMPRESSION_ALGORITHM_ZSTD))
+	// The compression threshold is the size of the encoded body, including the oneof wrapper.
+	for len(r.content) > 0 && proto.Size(r.message().GetBody()) > 1024 {
+		r.content = r.content[:len(r.content)-1]
+	}
+	require.Equal(t, 1024, proto.Size(r.message().GetBody()))
+	require.Nil(t, conn.tryPackPlainDataTransform(&r, packTestMaxBodySize))
+	r.content = r.content[:len(r.content)-1]
+	require.NotNil(t, conn.tryPackPlainDataTransform(&r, packTestMaxBodySize))
+
+	algo := protocol.ATBUS_CRYPTO_ALGORITHM_TYPE_ATBUS_CRYPTO_ALGORITHM_AES_128_GCM
+	require.NoError(t, ctx.GetWriteCrypto().SetKey(make([]byte, 16), make([]byte, 12), algo))
+	require.Nil(t, conn.tryPackPlainDataTransform(&r, packTestMaxBodySize))
+}
 
 // packTestBytes returns n bytes of a compressible pattern.
 func packTestBytes(n int) []byte {

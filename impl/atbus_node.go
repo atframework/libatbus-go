@@ -67,6 +67,7 @@ type nodeIoStreamEvent struct {
 	result int32
 	data   []byte
 	size   int
+	sizes  []int
 }
 
 type Node struct {
@@ -81,6 +82,8 @@ type Node struct {
 	ioStreamConfigure *types.IoStreamConfigure
 	ioStreamChannel   types.IoStreamChannel
 	ioStreamEvents    chan nodeIoStreamEvent
+	ioStreamWriteTail nodeIoStreamEvent
+	ioStreamWakeup    atomic.Pointer[chan<- struct{}]
 
 	// 加密配置
 	cryptoKeyExchangeType protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE
@@ -357,13 +360,24 @@ func (n *Node) setupIoStreamCallbacks() {
 	n.ioStreamEvents = events
 	done := n.ioStreamChannel.GetContext().Done()
 	handles := n.ioStreamChannel.GetEventHandleSet()
+	enqueue := func(event nodeIoStreamEvent) {
+		select {
+		case events <- event:
+			if wakeup := n.ioStreamWakeup.Load(); wakeup != nil {
+				select {
+				case *wakeup <- struct{}{}:
+				default:
+				}
+			}
+		case <-done:
+		}
+	}
 	// The outgoing connection is initialized synchronously by Connection.Connect.
 	handles.SetCallback(types.IoStreamCallbackEventType_Connected, func(types.IoStreamChannel, types.IoStreamConnection, int32, interface{}, bool) {})
 	for _, kind := range [...]types.IoStreamCallbackEventType{
 		types.IoStreamCallbackEventType_Accepted,
 		types.IoStreamCallbackEventType_Received,
 		types.IoStreamCallbackEventType_Disconnected,
-		types.IoStreamCallbackEventType_Written,
 	} {
 		handles.SetCallback(kind, func(_ types.IoStreamChannel, conn types.IoStreamConnection, result int32, privateData interface{}, privateDataOwned bool) {
 			payload, _ := privateData.([]byte)
@@ -378,37 +392,85 @@ func (n *Node) setupIoStreamCallbacks() {
 					event.data = bytes.Clone(payload)
 				}
 			}
-			select {
-			case events <- event:
-			case <-done:
-			}
+			enqueue(event)
 		})
 	}
+	handles.SetWrittenCallbacks(
+		func(_ types.IoStreamChannel, conn types.IoStreamConnection, result int32, data interface{}, _ bool) {
+			payload, _ := data.([]byte)
+			enqueue(nodeIoStreamEvent{kind: types.IoStreamCallbackEventType_Written, conn: conn, result: result, size: len(payload)})
+		},
+		func(conn types.IoStreamConnection, sizes []int, total int) {
+			enqueue(nodeIoStreamEvent{kind: types.IoStreamCallbackEventType_Written, conn: conn, size: total, sizes: sizes})
+		},
+	)
+}
+
+// SetIoStreamEventWakeup supplies a buffered channel to wake a loop after an I/O event is queued.
+// The caller keeps the channel open until I/O has stopped. Passing nil detaches it.
+func (n *Node) SetIoStreamEventWakeup(wakeup chan<- struct{}) {
+	if wakeup == nil {
+		n.ioStreamWakeup.Store(nil)
+		return
+	}
+	n.ioStreamWakeup.Store(&wakeup)
 }
 
 // dispatchIoStreamEvents keeps registration, routing and disconnect callbacks on the node loop.
 func (n *Node) dispatchIoStreamEvents() int32 {
 	before := n.stat.DispatchTimes
-	var processed int32
-	for processed < max(1, n.configure.LoopTimes) && !n.CheckFlag(types.NodeFlag_Shutdown) {
-		select {
-		case event := <-n.ioStreamEvents:
-			switch event.kind {
-			case types.IoStreamCallbackEventType_Accepted:
-				n.onIoStreamAccepted(event.conn)
-			case types.IoStreamCallbackEventType_Received:
-				n.onIoStreamReceived(event.conn, event.result, event.data)
-			case types.IoStreamCallbackEventType_Disconnected:
-				n.onIoStreamDisconnected(event.conn)
-			case types.IoStreamCallbackEventType_Written:
-				n.onIoStreamWritten(event.conn, event.result, event.size)
+	remaining := int(max(1, n.configure.LoopTimes))
+	for remaining > 0 && !n.CheckFlag(types.NodeFlag_Shutdown) {
+		event := n.ioStreamWriteTail
+		if len(event.sizes) == 0 {
+			select {
+			case event = <-n.ioStreamEvents:
+			default:
+				return int32(n.stat.DispatchTimes - before)
 			}
-			processed++
-		default:
-			return int32(n.stat.DispatchTimes - before)
 		}
+		switch event.kind {
+		case types.IoStreamCallbackEventType_Accepted:
+			n.onIoStreamAccepted(event.conn)
+		case types.IoStreamCallbackEventType_Received:
+			n.onIoStreamReceived(event.conn, event.result, event.data)
+		case types.IoStreamCallbackEventType_Disconnected:
+			n.onIoStreamDisconnected(event.conn)
+		case types.IoStreamCallbackEventType_Written:
+			if len(event.sizes) != 0 {
+				remaining -= n.dispatchWrittenBatch(event, remaining)
+				continue
+			}
+			n.onIoStreamWritten(event.conn, event.result, event.size)
+		}
+		remaining--
 	}
 	return int32(n.stat.DispatchTimes - before)
+}
+
+func (n *Node) dispatchWrittenBatch(event nodeIoStreamEvent, remaining int) int {
+	count := min(remaining, len(event.sizes))
+	sizes := event.sizes[:count]
+	total := event.size
+	n.ioStreamWriteTail = nodeIoStreamEvent{}
+	if count < len(event.sizes) {
+		total = 0
+		for _, size := range sizes {
+			total += size
+		}
+		event.size -= total
+		event.sizes = event.sizes[count:]
+		n.ioStreamWriteTail = event
+	}
+	if n.IsDebugLogEnabled() {
+		for _, size := range sizes {
+			n.onIoStreamWritten(event.conn, 0, size)
+		}
+	} else if conn, ok := event.conn.GetPrivateData().(*Connection); ok && conn != nil {
+		conn.statistic.PushSuccessTimes += uint64(count)
+		conn.statistic.PushSuccessSize += uint64(total)
+	}
+	return count
 }
 
 func (n *Node) onIoStreamAccepted(ioConn types.IoStreamConnection) {
@@ -728,6 +790,7 @@ func (n *Node) Reset() error_code.ErrorType {
 		n.ioStreamChannel = nil
 	}
 	n.ioStreamEvents = nil
+	n.ioStreamWriteTail = nodeIoStreamEvent{}
 
 	// Clear self-message queues
 	n.selfDataMessages.Init()
@@ -1296,8 +1359,7 @@ func (n *Node) GetCryptoKeyExchangeType() protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYP
 }
 
 func (n *Node) SendData(tid types.BusIdType, t int32, data []byte) error_code.ErrorType {
-	opts := types.CreateNodeSendDataOptions()
-	return n.SendDataWithOptions(tid, t, data, opts)
+	return n.SendDataWithOptions(tid, t, data, nil)
 }
 
 func (n *Node) SendDataWithOptions(tid types.BusIdType, t int32, data []byte, options *types.NodeSendDataOptions) error_code.ErrorType {
@@ -1313,40 +1375,38 @@ func (n *Node) SendDataWithOptions(tid types.BusIdType, t int32, data []byte, op
 		return error_code.EN_ATBUS_ERR_INVALID_SIZE
 	}
 
-	m := types.NewMessage()
-	head := m.MutableHead()
-	body := m.MutableBody().MutableDataTransformReq()
-	if head == nil || body == nil {
-		n.LogError(nil, nil, 0, error_code.EN_ATBUS_ERR_MALLOC, "create message failed")
-		return error_code.EN_ATBUS_ERR_MALLOC
-	}
-
 	selfId := n.GetId()
-	flags := uint32(0)
+	req := dataTransformRequest{
+		version: n.GetProtocolVersion(),
+		appType: t,
+		from:    uint64(selfId),
+		to:      uint64(tid),
+		content: data,
+	}
 	if options.GetFlag(types.NodeSendDataOptionFlag_RequiredResponse) {
-		flags |= uint32(protocol.ATBUS_FORWARD_DATA_FLAG_TYPE_FORWARD_DATA_FLAG_REQUIRE_RSP)
+		req.flags = uint32(protocol.ATBUS_FORWARD_DATA_FLAG_TYPE_FORWARD_DATA_FLAG_REQUIRE_RSP)
+	}
+	req.sequence = options.GetSequence()
+	if req.sequence == 0 {
+		req.sequence = n.AllocateMessageSequence()
+		options.SetSequence(req.sequence)
 	}
 
-	head.Version = n.GetProtocolVersion()
-	head.Type = t
-	head.SourceBusId = uint64(selfId)
-	if options.GetSequence() == 0 {
-		head.Sequence = n.AllocateMessageSequence()
-		if options != nil {
-			options.SetSequence(head.Sequence)
+	if tid == selfId {
+		ret, _, _ := n.SendDataMessage(tid, req.message(), options)
+		return ret
+	}
+
+	ret, _, conn := n.getMessagePeerChannel(tid, getDataConnection, options)
+	if ret != error_code.EN_ATBUS_ERR_SUCCESS {
+		return ret
+	}
+	if stream, ok := conn.(*Connection); ok && !n.IsDebugLogEnabled() {
+		if block := stream.tryPackPlainDataTransform(&req, int(n.configure.MessageSize)); block != nil {
+			return stream.PushBuffer(block)
 		}
-	} else {
-		head.Sequence = options.GetSequence()
 	}
-
-	body.From = uint64(selfId)
-	body.To = uint64(tid)
-	body.AppendRouter(uint64(selfId))
-	body.Content = data
-	body.Flags = flags
-
-	ret, _, _ := n.SendDataMessage(tid, m, options)
-	return ret
+	return message_handle.SendMessage(n, conn, req.message())
 }
 
 func (n *Node) SendCustomCommand(tid types.BusIdType, args [][]byte) error_code.ErrorType {
@@ -2017,19 +2077,9 @@ func (n *Node) sendMessage(tid types.BusIdType, message *types.Message, fn func(
 		return error_code.EN_ATBUS_ERR_SUCCESS, nil, nil
 	}
 
-	// Get peer connection
-	getPeerOptions := &types.NodeGetPeerOptions{}
-	if options != nil && options.GetFlag(types.NodeSendDataOptionFlag_NoUpstream) {
-		getPeerOptions.SetFlag(types.NodeGetPeerOptionFlag_NoUpstream, true)
-	}
-
-	res, ep, conn, _ := n.GetPeerChannel(tid, fn, getPeerOptions)
+	res, ep, conn := n.getMessagePeerChannel(tid, fn, options)
 	if res != error_code.EN_ATBUS_ERR_SUCCESS {
 		return res, ep, conn
-	}
-
-	if lu.IsNil(conn) {
-		return error_code.EN_ATBUS_ERR_ATNODE_NO_CONNECTION, ep, conn
 	}
 
 	head := message.GetHead()
@@ -2048,6 +2098,16 @@ func (n *Node) sendMessage(tid types.BusIdType, message *types.Message, fn func(
 		n.signCustomCommand(command)
 	}
 	return message_handle.SendMessage(n, conn, message), ep, conn
+}
+
+func (n *Node) getMessagePeerChannel(tid types.BusIdType, fn func(types.Endpoint, types.Endpoint) types.Connection, options *types.NodeSendDataOptions) (error_code.ErrorType, types.Endpoint, types.Connection) {
+	var peerOptions types.NodeGetPeerOptions
+	peerOptions.SetFlag(types.NodeGetPeerOptionFlag_NoUpstream, options.GetFlag(types.NodeSendDataOptionFlag_NoUpstream))
+	code, ep, conn, _ := n.GetPeerChannel(tid, fn, &peerOptions)
+	if code == error_code.EN_ATBUS_ERR_SUCCESS && lu.IsNil(conn) {
+		code = error_code.EN_ATBUS_ERR_ATNODE_NO_CONNECTION
+	}
+	return code, ep, conn
 }
 
 func (n *Node) OnReceiveData(ep types.Endpoint, conn types.Connection, message *types.Message, data []byte) {
