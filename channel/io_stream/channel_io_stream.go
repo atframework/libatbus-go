@@ -1,6 +1,7 @@
 package libatbus_channel_iostream
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -411,10 +412,10 @@ func (c *IoStreamChannel) readLoop(conn *IoStreamConnection) {
 		}
 
 		n, running := c.read(conn, readBuf)
-		if !running {
-			return
-		}
 		if n == 0 {
+			if !running {
+				return
+			}
 			continue
 		}
 
@@ -469,7 +470,7 @@ func (c *IoStreamChannel) readLoop(conn *IoStreamConnection) {
 			}
 		}
 
-		if isFree {
+		if isFree || !running {
 			return
 		}
 	}
@@ -484,19 +485,25 @@ func (c *IoStreamChannel) read(conn *IoStreamConnection, buf []byte) (int, bool)
 	}
 
 	n, err := conn.conn.Read(buf)
+	if n > 0 {
+		atomic.StoreUint64(&conn.readEgainCount, 0)
+	}
 	if err != nil {
 		if errors.Is(err, io.EOF) || isPeerReset(err) {
 			if !c.closed.Load() && conn.GetStatus() == IoStreamConnectionStatusConnected {
 				conn.peerClosed.Store(true)
 			}
-			return 0, false
+			return n, false
 		}
 		if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
 			// Timeout, check context and continue
 			select {
 			case <-c.ctx.Done():
-				return 0, false
+				return n, false
 			default:
+				if n > 0 {
+					return n, true
+				}
 				egainCount := atomic.AddUint64(&conn.readEgainCount, 1)
 				atomic.AddUint64(&c.statisticReadNetEgainCount, 1)
 				if egainCount > c.conf.MaxReadNetEgainCount {
@@ -506,12 +513,7 @@ func (c *IoStreamChannel) read(conn *IoStreamConnection, buf []byte) (int, bool)
 			return 0, true
 		}
 		// Other error, disconnect
-		return 0, false
-	}
-
-	if n > 0 {
-		// Reset consecutive EAGAIN/timeout counter on successful read (matches C++ io_stream_on_recv_read_fn)
-		atomic.StoreUint64(&conn.readEgainCount, 0)
+		return n, false
 	}
 	return n, true
 }
@@ -523,18 +525,17 @@ func (c *IoStreamChannel) read(conn *IoStreamConnection, buf []byte) (int, bool)
 func (c *IoStreamChannel) readLargeFrameRest(conn *IoStreamConnection) bool {
 	lf := conn.readLargeFrame
 	end := HashSize + lf.msgLen
-	if cap(lf.buffer) >= end {
-		lf.buffer = lf.buffer[:end]
-	} else {
-		// An oversized frame gets its buffer in bounded steps as its bytes arrive.
-		grow := min(end, len(lf.buffer)+DefaultReadBufferSize)
-		lf.buffer = append(lf.buffer, make([]byte, grow-len(lf.buffer))...)
+	if lf.writePos == len(lf.buffer) {
+		// Use the reserved space first. Grow only after the reader fills it.
+		if cap(lf.buffer) > lf.writePos {
+			lf.buffer = lf.buffer[:min(cap(lf.buffer), end)]
+		} else {
+			grow := min(end-lf.writePos, DefaultReadBufferSize)
+			lf.buffer = append(lf.buffer, make([]byte, grow)...)
+		}
 	}
 
 	n, running := c.read(conn, lf.buffer[lf.writePos:])
-	if !running {
-		return false
-	}
 	lf.writePos += n
 	if lf.writePos >= end {
 		if c.processCompleteLargeFrame(conn) {
@@ -542,7 +543,7 @@ func (c *IoStreamChannel) readLargeFrameRest(conn *IoStreamConnection) bool {
 		}
 		conn.readLargeFrame = nil
 	}
-	return true
+	return running
 }
 
 // processReadHeadFrames parses complete frames from the per-connection static head buffer.
@@ -695,23 +696,8 @@ func (c *IoStreamChannel) writeLoop(conn *IoStreamConnection) {
 				return
 			}
 
-			// Try small-write merging: if the first frame is small and more are queued,
-			// merge them into a single write (matches C++ io_stream_try_write merge logic)
-			if len(data) <= DataSmallSize && len(conn.writeQueue) > 0 {
-				frames := c.collectSmallWrites(conn, data)
-				if len(frames) > 1 {
-					if !c.writeMergedFramesAndNotify(conn, frames) {
-						return
-					}
-				} else {
-					if !c.writeFrameAndNotify(conn, data) {
-						return
-					}
-				}
-			} else {
-				if !c.writeFrameAndNotify(conn, data) {
-					return
-				}
+			if !c.writeQueuedFrames(conn, data) {
+				return
 			}
 
 			// if in disconnecting status and there is no more data to write, close it
@@ -755,32 +741,45 @@ func (c *IoStreamChannel) writeFrameAndNotify(conn *IoStreamConnection, data []b
 	return true
 }
 
-// collectSmallWrites non-blocking drains additional frames from the write queue
-// for merging into a single write. Returns at least the initial frame.
-// Stops when the total size reaches MergeBufferMaxSize or the queue is empty.
-func (c *IoStreamChannel) collectSmallWrites(conn *IoStreamConnection, first []byte) [][]byte {
+func (c *IoStreamChannel) writeQueuedFrames(conn *IoStreamConnection, first []byte) bool {
+	if len(first) > DataSmallSize || len(conn.writeQueue) == 0 {
+		return c.writeFrameAndNotify(conn, first)
+	}
 	frames := [][]byte{first}
 	totalSize := len(first)
+	var next []byte
 
-	for totalSize < MergeBufferMaxSize {
-		if conn.closed.Load() {
-			return frames
-		}
+collect:
+	for totalSize < MergeBufferMaxSize && !conn.closed.Load() {
 		select {
 		case <-conn.closedCh:
-			return frames
+			break collect
 		case data := <-conn.writeQueue:
+			if len(data) > MergeBufferMaxSize-totalSize {
+				next = data
+				break collect
+			}
 			frames = append(frames, data)
 			totalSize += len(data)
-			if totalSize >= MergeBufferMaxSize {
-				return frames
-			}
 		default:
-			// No more data available
-			return frames
+			break collect
 		}
 	}
-	return frames
+	var written bool
+	if len(frames) == 1 {
+		written = c.writeFrameAndNotify(conn, first)
+	} else {
+		written = c.writeMergedFramesAndNotify(conn, frames)
+	}
+	if next == nil {
+		return written
+	}
+	// The first frame that did not fit has already left the queue.
+	if !written {
+		c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, int32(error_code.EN_ATBUS_ERR_WRITE_FAILED), extractFramePayload(next), false)
+		return false
+	}
+	return c.writeFrameAndNotify(conn, next)
 }
 
 // writeMergedFramesAndNotify writes merged frames and reports completion after the last byte.
@@ -824,8 +823,28 @@ func (c *IoStreamChannel) writeMergedFramesAndNotify(conn *IoStreamConnection, f
 }
 
 func (c *IoStreamChannel) notifyMergedWrite(conn *IoStreamConnection, frames [][]byte) {
-	batch := c.eventHandleSet.GetWrittenBatchCallback()
-	if batch != nil && conn.eventHandleSet.GetCallback(IoStreamCallbackEventTypeWritten) == nil {
+	channelSingle, channelBatch := c.eventHandleSet.GetWrittenCallbacks()
+	connSingle, connBatch := conn.eventHandleSet.GetWrittenCallbacks()
+	// Keep per-frame channel/connection ordering when a per-frame observer needs it.
+	if (channelBatch == nil && connBatch == nil) ||
+		(channelSingle != nil && connSingle != nil && (channelBatch == nil || connBatch == nil)) {
+		for _, frame := range frames {
+			c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, 0, extractFramePayload(frame), false)
+		}
+		return
+	}
+
+	c.activeCallbacks.Add(1)
+	defer c.activeCallbacks.Add(-1)
+	notify := func(single IoStreamCallbackFunc, batch func(types.IoStreamConnection, []int, int)) {
+		if batch == nil {
+			if single != nil {
+				for _, frame := range frames {
+					single(c, conn, 0, extractFramePayload(frame), false)
+				}
+			}
+			return
+		}
 		sizes := make([]int, len(frames))
 		total := 0
 		for i, frame := range frames {
@@ -833,12 +852,9 @@ func (c *IoStreamChannel) notifyMergedWrite(conn *IoStreamConnection, frames [][
 			total += sizes[i]
 		}
 		batch(conn, sizes, total)
-		return
 	}
-
-	for _, frame := range frames {
-		c.fireCallbackWithData(IoStreamCallbackEventTypeWritten, conn, 0, extractFramePayload(frame), false)
-	}
+	notify(channelSingle, channelBatch)
+	notify(connSingle, connBatch)
 }
 
 func extractFramePayload(frame []byte) []byte {
@@ -1031,25 +1047,30 @@ func (c *IoStreamChannel) fireCallbackWithData(eventType IoStreamCallbackEventTy
 		return
 	}
 
-	// Set in-callback flag
-	c.SetFlag(IoStreamChannelFlagInCallback, true)
-
-	defer func() {
-		c.SetFlag(IoStreamChannelFlagInCallback, false)
-	}()
+	c.activeCallbacks.Add(1)
+	defer c.activeCallbacks.Add(-1)
 
 	// Channel-level callback
 	channelCallback := c.eventHandleSet.GetCallback(eventType)
+	connData := data
+	var connCallback IoStreamCallbackFunc
+	if owned && conn != nil {
+		// Both recipients may keep the payload as soon as their callback starts.
+		connCallback = conn.eventHandleSet.GetCallback(eventType)
+		if channelCallback != nil && connCallback != nil {
+			connData = bytes.Clone(data)
+		}
+	}
 	if channelCallback != nil {
 		channelCallback(c, conn, status, data, owned)
 	}
 
 	// Connection-level callback
-	if conn != nil {
-		connCallback := conn.eventHandleSet.GetCallback(eventType)
-		if connCallback != nil {
-			connCallback(c, conn, status, data, owned)
-		}
+	if conn != nil && !owned {
+		connCallback = conn.eventHandleSet.GetCallback(eventType)
+	}
+	if connCallback != nil {
+		connCallback(c, conn, status, connData, owned)
 	}
 }
 

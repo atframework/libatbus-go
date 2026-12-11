@@ -340,11 +340,17 @@ func (h *IoStreamCallbackEventHandleSet) SetWrittenCallbacks(single IoStreamCall
 // GetWrittenBatchCallback returns the handler for successful merged writes.
 // The caller transfers the slice of payload lengths and supplies their sum.
 func (h *IoStreamCallbackEventHandleSet) GetWrittenBatchCallback() func(IoStreamConnection, []int, int) {
+	_, batch := h.GetWrittenCallbacks()
+	return batch
+}
+
+// GetWrittenCallbacks snapshots the per-frame and batch handlers from the same registration.
+func (h *IoStreamCallbackEventHandleSet) GetWrittenCallbacks() (IoStreamCallbackFunc, func(IoStreamConnection, []int, int)) {
 	callback := h.callbacks[IoStreamCallbackEventType_Written].Load()
 	if callback == nil {
-		return nil
+		return nil, nil
 	}
-	return callback.writtenBatch
+	return callback.single, callback.writtenBatch
 }
 
 type IoStreamConnectionFlag uint16

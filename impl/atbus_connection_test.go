@@ -235,6 +235,8 @@ func TestResetDetachesIoStreamEventWakeup(t *testing.T) {
 
 	wakeup := make(chan struct{}, 1)
 	n.SetIoStreamEventWakeup(wakeup)
+	require.Len(t, wakeup, 1, "the new loop must see the already queued event")
+	<-wakeup
 	// A callback retained by a stopped stream must never wake the new loop.
 	for range 32 {
 		oldBatch(ioConn, sizes, 3)
@@ -242,6 +244,29 @@ func TestResetDetachesIoStreamEventWakeup(t *testing.T) {
 	require.Empty(t, wakeup)
 	batch(ioConn, sizes, 3)
 	require.Len(t, wakeup, 1)
+}
+
+func TestReplaceIoStreamEventWakeupWithWriteTail(t *testing.T) {
+	var n Node
+	require.Zero(t, n.Init(0x3005, nil))
+	t.Cleanup(func() { n.Reset() })
+	n.configure.LoopTimes = 1
+	first := make(chan struct{}, 1)
+	n.SetIoStreamEventWakeup(first)
+	batch := n.GetIoStreamChannel().GetEventHandleSet().GetWrittenBatchCallback()
+	batch(&connectionTestIoStreamConn{}, []int{3, 4}, 7)
+	n.Poll()
+	require.Empty(t, n.ioStreamEvents)
+	require.Len(t, n.ioStreamWriteTail.sizes, 1)
+
+	next := make(chan struct{}, 1)
+	n.SetIoStreamEventWakeup(next)
+	require.Len(t, next, 1)
+	<-next
+	n.Poll()
+	require.Empty(t, n.ioStreamWriteTail.sizes)
+	n.SetIoStreamEventWakeup(next)
+	require.Empty(t, next, "no work is pending")
 }
 
 func TestOnIoStreamWrittenTracksFailedWriteStatistics(t *testing.T) {

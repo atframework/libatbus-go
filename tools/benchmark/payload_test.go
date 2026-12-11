@@ -74,3 +74,8 @@ func TestMeasureCompressionRatioTracksCxxReport(t *testing.T) {
 	_, ok := measureCompressionRatio("none", buildPayload(1024), compressionLevels["balanced"])
 	assert.False(t, ok, "nothing to measure without compression")
 }
+
+func TestMeasureCompressionRatioWithoutPayloadBody(t *testing.T) {
+	_, ok := measureCompressionRatio("zstd", buildPayload(seqSize), compressionLevels["balanced"])
+	require.False(t, ok)
+}

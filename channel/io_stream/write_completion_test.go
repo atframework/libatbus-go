@@ -1,6 +1,7 @@
 package libatbus_channel_iostream
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net"
@@ -96,4 +97,55 @@ func TestMergedWriteCompletion(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMergedWriteNotifiesBothBatchHandlers(t *testing.T) {
+	ch := NewIoStreamChannel(context.Background(), nil)
+	defer ch.Close()
+	conn := &IoStreamConnection{}
+	frames := [][]byte{frameOf(t, []byte("abc")), frameOf(t, []byte("de"))}
+	var calls []string
+	for _, item := range []struct {
+		handles *types.IoStreamCallbackEventHandleSet
+		name    string
+	}{{ch.GetEventHandleSet(), "channel"}, {conn.GetEventHandleSet(), "connection"}} {
+		item.handles.SetWrittenCallbacks(nil, func(_ types.IoStreamConnection, sizes []int, total int) {
+			calls = append(calls, item.name)
+			require.True(t, ch.GetFlag(IoStreamChannelFlagInCallback))
+			ch.fireCallback(IoStreamCallbackEventTypeConnected, conn, 0)
+			require.True(t, ch.GetFlag(IoStreamChannelFlagInCallback), "the outer callback is still running")
+			require.Equal(t, []int{3, 2}, sizes)
+			require.Equal(t, 5, total)
+			sizes[0] = 0 // The handler owns its slice.
+		})
+	}
+	ch.notifyMergedWrite(conn, frames)
+	require.Equal(t, []string{"channel", "connection"}, calls)
+	require.False(t, ch.GetFlag(IoStreamChannelFlagInCallback))
+}
+
+type recordingWriteConn struct {
+	net.Conn
+	wire bytes.Buffer
+}
+
+func (c *recordingWriteConn) Write(p []byte) (int, error) { return c.wire.Write(p) }
+
+func TestMixedFrameWritesRespectMergeLimit(t *testing.T) {
+	ch := NewIoStreamChannel(context.Background(), nil)
+	defer ch.Close()
+	local, peer := net.Pipe()
+	defer peer.Close()
+	backend := &recordingWriteConn{Conn: local}
+	conn := ch.createConnection(backend, nil, IoStreamConnectionFlagAccept)
+	var want bytes.Buffer
+	for _, size := range []int{12, 32, MergeBufferMaxSize + 1, 23} {
+		payload := testPayload(byte(size), size)
+		require.Zero(t, ch.Send(conn, payload))
+		want.Write(frameOf(t, payload))
+	}
+	conn.SetStatus(IoStreamConnectionStatusDisconnecting)
+	ch.writeLoop(conn)
+	require.True(t, bytes.Equal(want.Bytes(), backend.wire.Bytes()))
+	require.LessOrEqual(t, cap(conn.writeMergeBuf), MergeBufferMaxSize)
 }

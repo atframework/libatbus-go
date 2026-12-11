@@ -59,6 +59,9 @@ func buildPayload(payloadSize int) []byte {
 // measureCompressionRatio estimates the ratio from the benchmark payload alone,
 // excluding the sequence number and protobuf envelope.
 func measureCompressionRatio(algorithm string, payload []byte, level protocol.ATBUS_COMPRESSION_LEVEL) (int, bool) {
+	if len(payload) <= seqSize {
+		return 0, false
+	}
 	adapter, ok := compressionAdapterByName(algorithm)
 	if !ok {
 		return 0, false

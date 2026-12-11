@@ -274,6 +274,8 @@ type IoStreamChannel struct {
 	// flags holds channel flags
 	flags uint32
 
+	activeCallbacks atomic.Int32
+
 	// Statistics
 	statisticActiveRequestCount        uint64
 	statisticReadNetEgainCount         uint64
@@ -308,6 +310,9 @@ func (c *IoStreamChannel) SetFlag(f IoStreamChannelFlag, v bool) {
 
 // GetFlag returns whether a flag is set.
 func (c *IoStreamChannel) GetFlag(f IoStreamChannelFlag) bool {
+	if f&IoStreamChannelFlagInCallback != 0 && c.activeCallbacks.Load() > 0 {
+		return true
+	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return (c.flags & uint32(f)) != 0

@@ -358,7 +358,9 @@ func (n *Node) setupIoStreamCallbacks() {
 	}
 
 	events := make(chan nodeIoStreamEvent, max(1, n.configure.LoopTimes))
+	n.ioStreamWakeupMu.Lock()
 	n.ioStreamEvents = events
+	n.ioStreamWakeupMu.Unlock()
 	done := n.ioStreamChannel.GetContext().Done()
 	handles := n.ioStreamChannel.GetEventHandleSet()
 	enqueue := func(event nodeIoStreamEvent) {
@@ -403,10 +405,14 @@ func (n *Node) setupIoStreamCallbacks() {
 }
 
 // SetIoStreamEventWakeup supplies a buffered channel to wake a loop when I/O events are pending.
+// A newly registered loop also receives a wakeup for work queued before registration.
 // The caller can close the channel after replacing it, detaching it with nil, or after Reset returns.
 func (n *Node) SetIoStreamEventWakeup(wakeup chan<- struct{}) {
 	n.ioStreamWakeupMu.Lock()
 	n.ioStreamWakeup = wakeup
+	if len(n.ioStreamEvents) > 0 || len(n.ioStreamWriteTail.sizes) > 0 {
+		tryWakeIoStreamLoop(wakeup)
+	}
 	n.ioStreamWakeupMu.Unlock()
 }
 
@@ -422,8 +428,12 @@ func (n *Node) signalIoStreamEventWakeup(done <-chan struct{}) {
 		return
 	default:
 	}
+	tryWakeIoStreamLoop(n.ioStreamWakeup)
+}
+
+func tryWakeIoStreamLoop(wakeup chan<- struct{}) {
 	select {
-	case n.ioStreamWakeup <- struct{}{}:
+	case wakeup <- struct{}{}:
 	default:
 	}
 }
@@ -468,7 +478,6 @@ func (n *Node) dispatchWrittenBatch(event nodeIoStreamEvent, remaining int) int 
 	count := min(remaining, len(event.sizes))
 	sizes := event.sizes[:count]
 	total := event.size
-	n.ioStreamWriteTail = nodeIoStreamEvent{}
 	if count < len(event.sizes) {
 		total = 0
 		for _, size := range sizes {
@@ -476,7 +485,13 @@ func (n *Node) dispatchWrittenBatch(event nodeIoStreamEvent, remaining int) int 
 		}
 		event.size -= total
 		event.sizes = event.sizes[count:]
+		n.ioStreamWakeupMu.Lock()
 		n.ioStreamWriteTail = event
+		n.ioStreamWakeupMu.Unlock()
+	} else if len(n.ioStreamWriteTail.sizes) > 0 {
+		n.ioStreamWakeupMu.Lock()
+		n.ioStreamWriteTail = nodeIoStreamEvent{}
+		n.ioStreamWakeupMu.Unlock()
 	}
 	if n.IsDebugLogEnabled() {
 		for _, size := range sizes {
@@ -805,9 +820,11 @@ func (n *Node) Reset() error_code.ErrorType {
 		n.ioStreamChannel.Close()
 		n.ioStreamChannel = nil
 	}
-	n.SetIoStreamEventWakeup(nil)
+	n.ioStreamWakeupMu.Lock()
+	n.ioStreamWakeup = nil
 	n.ioStreamEvents = nil
 	n.ioStreamWriteTail = nodeIoStreamEvent{}
+	n.ioStreamWakeupMu.Unlock()
 
 	// Clear self-message queues
 	n.selfDataMessages.Init()

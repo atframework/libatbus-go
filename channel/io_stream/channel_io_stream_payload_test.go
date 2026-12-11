@@ -10,10 +10,12 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"strconv"
 	"sync"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	channel_utility "github.com/atframework/libatbus-go/channel/utility"
@@ -28,6 +30,61 @@ type receivedPayload struct {
 	status int32
 	owned  bool
 	data   []byte // kept without copying, the way a node that queues payloads does
+}
+
+type streamReaderConn struct {
+	net.Conn
+	reader io.Reader
+}
+
+func (c *streamReaderConn) Read(p []byte) (int, error) { return c.reader.Read(p) }
+
+func TestReadLoopDeliversFinalBytesWithEOF(t *testing.T) {
+	for _, size := range []int{24, 2 * DefaultReadBufferSize} {
+		t.Run(strconv.Itoa(size), func(t *testing.T) {
+			ch := NewIoStreamChannel(context.Background(), nil)
+			defer ch.Close()
+			local, peer := net.Pipe()
+			defer peer.Close()
+			want := testPayload(42, size)
+			wire := frameOf(t, want)
+			conn := ch.createConnection(&streamReaderConn{local, iotest.DataErrReader(bytes.NewReader(wire))}, nil, IoStreamConnectionFlagAccept)
+			var got []byte
+			ch.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived, func(_ types.IoStreamChannel, _ types.IoStreamConnection, _ int32, value any, _ bool) {
+				got = bytes.Clone(value.([]byte))
+			})
+			ch.readLoop(conn)
+			require.True(t, bytes.Equal(want, got), "received %d of %d bytes", len(got), len(want))
+			require.True(t, conn.IsPeerClosed())
+		})
+	}
+}
+
+func TestReadLargeFrameReusesAvailableSpace(t *testing.T) {
+	ch := NewIoStreamChannel(context.Background(), nil)
+	defer ch.Close()
+	frame := &readLargeFrameState{buffer: make([]byte, 8), writePos: 4, msgLen: 3 * DefaultReadBufferSize}
+	conn := &IoStreamConnection{conn: &streamReaderConn{reader: bytes.NewReader([]byte{1, 2})}, readLargeFrame: frame}
+	require.True(t, ch.readLargeFrameRest(conn))
+	require.Equal(t, 6, frame.writePos)
+	require.Len(t, frame.buffer, 8)
+}
+
+func TestReceivedHandlersCanKeepOwnedPayload(t *testing.T) {
+	ch := NewIoStreamChannel(context.Background(), nil)
+	defer ch.Close()
+	conn := &IoStreamConnection{}
+	var kept []byte
+	ch.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived, func(_ types.IoStreamChannel, _ types.IoStreamConnection, _ int32, value any, owned bool) {
+		require.True(t, owned)
+		kept = value.([]byte)
+	})
+	conn.GetEventHandleSet().SetCallback(IoStreamCallbackEventTypeReceived, func(_ types.IoStreamChannel, _ types.IoStreamConnection, _ int32, value any, owned bool) {
+		require.True(t, owned)
+		value.([]byte)[0] = 'x'
+	})
+	ch.fireReceived(conn, 0, []byte("abc"), true)
+	require.Equal(t, "abc", string(kept))
 }
 
 // startPayloadChannel listens with the default configuration and records every received

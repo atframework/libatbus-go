@@ -120,6 +120,7 @@ func TestRolesMoveEveryMessageOnce(t *testing.T) {
 				assert.Equal(t, size, send.Config.PayloadSize)
 				if tc.compression {
 					require.NotNil(t, send.Compression)
+					assert.Equal(t, "balanced", send.Compression.Level)
 					assert.InDelta(t, measureRatio(t, tc.opts.compression, size), send.Compression.Ratio, 1e-9)
 				} else {
 					assert.Nil(t, send.Compression)
@@ -139,7 +140,8 @@ func TestRolesRateASteadyState(t *testing.T) {
 
 	state := steady(recv.Samples)
 	require.NotNil(t, state)
-	assert.GreaterOrEqual(t, state.Seconds, 2.0)
+	// Two one-second ticks can span slightly less than two wall-clock seconds.
+	assert.GreaterOrEqual(t, state.Samples, 2)
 	assert.Positive(t, state.QPS)
 	assert.InDelta(t, float64(1024), state.BytesPerSec/state.QPS, 51, "one kilobyte per message")
 	assert.Positive(t, state.CPUPercent)
