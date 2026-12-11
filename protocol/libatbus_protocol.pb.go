@@ -25,21 +25,21 @@ type ATBUS_PROTOCOL_CONST int32
 
 const (
 	ATBUS_PROTOCOL_CONST_ATBUS_PROTOCOL_CONST_UNKNOWN   ATBUS_PROTOCOL_CONST = 0
-	ATBUS_PROTOCOL_CONST_ATBUS_PROTOCOL_VERSION         ATBUS_PROTOCOL_CONST = 5
-	ATBUS_PROTOCOL_CONST_ATBUS_PROTOCOL_MINIMAL_VERSION ATBUS_PROTOCOL_CONST = 5 // minimal protocol version supported
+	ATBUS_PROTOCOL_CONST_ATBUS_PROTOCOL_VERSION         ATBUS_PROTOCOL_CONST = 6
+	ATBUS_PROTOCOL_CONST_ATBUS_PROTOCOL_MINIMAL_VERSION ATBUS_PROTOCOL_CONST = 6 // minimal protocol version supported
 )
 
 // Enum value maps for ATBUS_PROTOCOL_CONST.
 var (
 	ATBUS_PROTOCOL_CONST_name = map[int32]string{
 		0: "ATBUS_PROTOCOL_CONST_UNKNOWN",
-		5: "ATBUS_PROTOCOL_VERSION",
-		// Duplicate value: 5: "ATBUS_PROTOCOL_MINIMAL_VERSION",
+		6: "ATBUS_PROTOCOL_VERSION",
+		// Duplicate value: 6: "ATBUS_PROTOCOL_MINIMAL_VERSION",
 	}
 	ATBUS_PROTOCOL_CONST_value = map[string]int32{
 		"ATBUS_PROTOCOL_CONST_UNKNOWN":   0,
-		"ATBUS_PROTOCOL_VERSION":         5,
-		"ATBUS_PROTOCOL_MINIMAL_VERSION": 5,
+		"ATBUS_PROTOCOL_VERSION":         6,
+		"ATBUS_PROTOCOL_MINIMAL_VERSION": 6,
 	}
 )
 
@@ -1016,6 +1016,716 @@ func (x *PingData) GetCryptoHandshake() *CryptoHandshakeData {
 	return nil
 }
 
+// A request selects one delivery mode for both directions of the AUDP connection.
+// A successful response echoes flags exactly. An unsupported mode fails registration.
+// Each peer advertises its own receive limits.
+// The presence of this message is required on an AUDP registration.
+type AudpTransportParameters struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Zero is reliable and ordered. Bit 0 selects unreliable delivery, bit 1 allows out-of-order delivery.
+	Flags         uint32 `protobuf:"varint,1,opt,name=flags,proto3" json:"flags,omitempty"`                       // All remaining bits must be zero.
+	MaxUdp        uint32 `protobuf:"varint,2,opt,name=max_udp,json=maxUdp,proto3" json:"max_udp,omitempty"`       // complete UDP payload, in bytes (1200..8972)
+	MaxBlock      uint32 `protobuf:"varint,3,opt,name=max_block,json=maxBlock,proto3" json:"max_block,omitempty"` // maximum encoded application message, in bytes
+	RxBytes       uint32 `protobuf:"varint,4,opt,name=rx_bytes,json=rxBytes,proto3" json:"rx_bytes,omitempty"`    // application reassembly credit, in encoded bytes
+	RxMids        uint32 `protobuf:"varint,5,opt,name=rx_mids,json=rxMids,proto3" json:"rx_mids,omitempty"`       // application reassembly credit, in message IDs (1..65535)
+	IdleS         uint32 `protobuf:"varint,6,opt,name=idle_s,json=idleS,proto3" json:"idle_s,omitempty"`          // proposed idle timeout, in seconds
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpTransportParameters) Reset() {
+	*x = AudpTransportParameters{}
+	mi := &file_libatbus_protocol_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpTransportParameters) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpTransportParameters) ProtoMessage() {}
+
+func (x *AudpTransportParameters) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpTransportParameters.ProtoReflect.Descriptor instead.
+func (*AudpTransportParameters) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AudpTransportParameters) GetFlags() uint32 {
+	if x != nil {
+		return x.Flags
+	}
+	return 0
+}
+
+func (x *AudpTransportParameters) GetMaxUdp() uint32 {
+	if x != nil {
+		return x.MaxUdp
+	}
+	return 0
+}
+
+func (x *AudpTransportParameters) GetMaxBlock() uint32 {
+	if x != nil {
+		return x.MaxBlock
+	}
+	return 0
+}
+
+func (x *AudpTransportParameters) GetRxBytes() uint32 {
+	if x != nil {
+		return x.RxBytes
+	}
+	return 0
+}
+
+func (x *AudpTransportParameters) GetRxMids() uint32 {
+	if x != nil {
+		return x.RxMids
+	}
+	return 0
+}
+
+func (x *AudpTransportParameters) GetIdleS() uint32 {
+	if x != nil {
+		return x.IdleS
+	}
+	return 0
+}
+
+// Clear routing information on an AUDP long header. Authenticate the received
+// header bytes before using them to change connection state.
+type AudpLongHeader struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	DestinationCid []byte                 `protobuf:"bytes,1,opt,name=destination_cid,json=destinationCid,proto3" json:"destination_cid,omitempty"` // Exactly 16 bytes; all zero only on the client's first flight.
+	SourceCid      []byte                 `protobuf:"bytes,2,opt,name=source_cid,json=sourceCid,proto3" json:"source_cid,omitempty"`                // Exactly 16 bytes; the all-zero CID is invalid.
+	AttemptNonce   []byte                 `protobuf:"bytes,3,opt,name=attempt_nonce,json=attemptNonce,proto3" json:"attempt_nonce,omitempty"`       // Fresh 16-byte client value per attempt.
+	PacketNumber   uint32                 `protobuf:"fixed32,4,opt,name=packet_number,json=packetNumber,proto3" json:"packet_number,omitempty"`     // Absent means 0, reserved for first flights. Subsequent long packets start at 1.
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AudpLongHeader) Reset() {
+	*x = AudpLongHeader{}
+	mi := &file_libatbus_protocol_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpLongHeader) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpLongHeader) ProtoMessage() {}
+
+func (x *AudpLongHeader) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpLongHeader.ProtoReflect.Descriptor instead.
+func (*AudpLongHeader) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *AudpLongHeader) GetDestinationCid() []byte {
+	if x != nil {
+		return x.DestinationCid
+	}
+	return nil
+}
+
+func (x *AudpLongHeader) GetSourceCid() []byte {
+	if x != nil {
+		return x.SourceCid
+	}
+	return nil
+}
+
+func (x *AudpLongHeader) GetAttemptNonce() []byte {
+	if x != nil {
+		return x.AttemptNonce
+	}
+	return nil
+}
+
+func (x *AudpLongHeader) GetPacketNumber() uint32 {
+	if x != nil {
+		return x.PacketNumber
+	}
+	return 0
+}
+
+type AudpFragment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Mid           uint32                 `protobuf:"varint,1,opt,name=mid,proto3" json:"mid,omitempty"`     // High bit marks control; separate low 31-bit counters start at 1 and never wrap.
+	Total         uint32                 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"` // Size of the complete encoded message.
+	Offset        uint32                 `protobuf:"varint,3,opt,name=offset,proto3" json:"offset,omitempty"`
+	Payload       []byte                 `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpFragment) Reset() {
+	*x = AudpFragment{}
+	mi := &file_libatbus_protocol_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpFragment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpFragment) ProtoMessage() {}
+
+func (x *AudpFragment) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpFragment.ProtoReflect.Descriptor instead.
+func (*AudpFragment) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *AudpFragment) GetMid() uint32 {
+	if x != nil {
+		return x.Mid
+	}
+	return 0
+}
+
+func (x *AudpFragment) GetTotal() uint32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *AudpFragment) GetOffset() uint32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *AudpFragment) GetPayload() []byte {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+type AudpAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BasePn        uint32                 `protobuf:"varint,1,opt,name=base_pn,json=basePn,proto3" json:"base_pn,omitempty"`
+	Received      uint64                 `protobuf:"fixed64,2,opt,name=received,proto3" json:"received,omitempty"`                            // Bit i acknowledges an actual base_pn - i.
+	DataRetired   uint32                 `protobuf:"varint,3,opt,name=data_retired,json=dataRetired,proto3" json:"data_retired,omitempty"`    // Retired application MID prefix; zero in long-header ACKs.
+	RecoveredSid  uint32                 `protobuf:"varint,4,opt,name=recovered_sid,json=recoveredSid,proto3" json:"recovered_sid,omitempty"` // Logical recovery only; zero in long-header ACKs.
+	AckDelayMs    uint32                 `protobuf:"varint,5,opt,name=ack_delay_ms,json=ackDelayMs,proto3" json:"ack_delay_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpAck) Reset() {
+	*x = AudpAck{}
+	mi := &file_libatbus_protocol_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpAck) ProtoMessage() {}
+
+func (x *AudpAck) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpAck.ProtoReflect.Descriptor instead.
+func (*AudpAck) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *AudpAck) GetBasePn() uint32 {
+	if x != nil {
+		return x.BasePn
+	}
+	return 0
+}
+
+func (x *AudpAck) GetReceived() uint64 {
+	if x != nil {
+		return x.Received
+	}
+	return 0
+}
+
+func (x *AudpAck) GetDataRetired() uint32 {
+	if x != nil {
+		return x.DataRetired
+	}
+	return 0
+}
+
+func (x *AudpAck) GetRecoveredSid() uint32 {
+	if x != nil {
+		return x.RecoveredSid
+	}
+	return 0
+}
+
+func (x *AudpAck) GetAckDelayMs() uint32 {
+	if x != nil {
+		return x.AckDelayMs
+	}
+	return 0
+}
+
+// Only meaningful inside node_register_req/rsp on an AUDP transport.
+type AudpRegistration struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cookie        []byte                 `protobuf:"bytes,1,opt,name=cookie,proto3" json:"cookie,omitempty"`                               // Exactly 16 bytes when issued or echoed.
+	UnixSeconds   uint64                 `protobuf:"varint,2,opt,name=unix_seconds,json=unixSeconds,proto3" json:"unix_seconds,omitempty"` // Nonzero only on the client's first flight.
+	Fragment      *AudpFragment          `protobuf:"bytes,3,opt,name=fragment,proto3" json:"fragment,omitempty"`                           // Present only on a fragment wrapper; mutually exclusive with register_data.audp.
+	Ack           *AudpAck               `protobuf:"bytes,4,opt,name=ack,proto3" json:"ack,omitempty"`                                     // Optional feedback for the reverse long-header direction on the same CID pair.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpRegistration) Reset() {
+	*x = AudpRegistration{}
+	mi := &file_libatbus_protocol_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpRegistration) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpRegistration) ProtoMessage() {}
+
+func (x *AudpRegistration) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpRegistration.ProtoReflect.Descriptor instead.
+func (*AudpRegistration) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *AudpRegistration) GetCookie() []byte {
+	if x != nil {
+		return x.Cookie
+	}
+	return nil
+}
+
+func (x *AudpRegistration) GetUnixSeconds() uint64 {
+	if x != nil {
+		return x.UnixSeconds
+	}
+	return 0
+}
+
+func (x *AudpRegistration) GetFragment() *AudpFragment {
+	if x != nil {
+		return x.Fragment
+	}
+	return nil
+}
+
+func (x *AudpRegistration) GetAck() *AudpAck {
+	if x != nil {
+		return x.Ack
+	}
+	return nil
+}
+
+type AudpSymbol struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Fragments     []*AudpFragment        `protobuf:"bytes,1,rep,name=fragments,proto3" json:"fragments,omitempty"` // One to 32 records per DATA.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpSymbol) Reset() {
+	*x = AudpSymbol{}
+	mi := &file_libatbus_protocol_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpSymbol) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpSymbol) ProtoMessage() {}
+
+func (x *AudpSymbol) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpSymbol.ProtoReflect.Descriptor instead.
+func (*AudpSymbol) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AudpSymbol) GetFragments() []*AudpFragment {
+	if x != nil {
+		return x.Fragments
+	}
+	return nil
+}
+
+type AudpData struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sid           uint32                 `protobuf:"fixed32,1,opt,name=sid,proto3" json:"sid,omitempty"`     // Absent or zero excludes the symbol from XOR.
+	Symbol        []byte                 `protobuf:"bytes,2,opt,name=symbol,proto3" json:"symbol,omitempty"` // Exact serialization of audp_symbol, retained for XOR.
+	Ack           *AudpAck               `protobuf:"bytes,3,opt,name=ack,proto3" json:"ack,omitempty"`       // Optional piggyback.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpData) Reset() {
+	*x = AudpData{}
+	mi := &file_libatbus_protocol_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpData) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpData) ProtoMessage() {}
+
+func (x *AudpData) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpData.ProtoReflect.Descriptor instead.
+func (*AudpData) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *AudpData) GetSid() uint32 {
+	if x != nil {
+		return x.Sid
+	}
+	return 0
+}
+
+func (x *AudpData) GetSymbol() []byte {
+	if x != nil {
+		return x.Symbol
+	}
+	return nil
+}
+
+func (x *AudpData) GetAck() *AudpAck {
+	if x != nil {
+		return x.Ack
+	}
+	return nil
+}
+
+type AudpFec struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FirstSid      uint32                 `protobuf:"fixed32,1,opt,name=first_sid,json=firstSid,proto3" json:"first_sid,omitempty"`
+	Count         uint32                 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`                          // Number of distinct source symbols, 1..256 inclusive.
+	LengthXor     uint32                 `protobuf:"varint,3,opt,name=length_xor,json=lengthXor,proto3" json:"length_xor,omitempty"` // XOR of the original serialized symbol lengths.
+	Parity        []byte                 `protobuf:"bytes,4,opt,name=parity,proto3" json:"parity,omitempty"`                         // Zero-extended XOR up to the longest symbol.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpFec) Reset() {
+	*x = AudpFec{}
+	mi := &file_libatbus_protocol_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpFec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpFec) ProtoMessage() {}
+
+func (x *AudpFec) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpFec.ProtoReflect.Descriptor instead.
+func (*AudpFec) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *AudpFec) GetFirstSid() uint32 {
+	if x != nil {
+		return x.FirstSid
+	}
+	return 0
+}
+
+func (x *AudpFec) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *AudpFec) GetLengthXor() uint32 {
+	if x != nil {
+		return x.LengthXor
+	}
+	return 0
+}
+
+func (x *AudpFec) GetParity() []byte {
+	if x != nil {
+		return x.Parity
+	}
+	return nil
+}
+
+type AudpProbe struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UdpSize       uint32                 `protobuf:"varint,1,opt,name=udp_size,json=udpSize,proto3" json:"udp_size,omitempty"` // Size of the complete UDP payload at the AUDP protocol boundary.
+	Padding       []byte                 `protobuf:"bytes,2,opt,name=padding,proto3" json:"padding,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpProbe) Reset() {
+	*x = AudpProbe{}
+	mi := &file_libatbus_protocol_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpProbe) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpProbe) ProtoMessage() {}
+
+func (x *AudpProbe) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpProbe.ProtoReflect.Descriptor instead.
+func (*AudpProbe) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *AudpProbe) GetUdpSize() uint32 {
+	if x != nil {
+		return x.UdpSize
+	}
+	return 0
+}
+
+func (x *AudpProbe) GetPadding() []byte {
+	if x != nil {
+		return x.Padding
+	}
+	return nil
+}
+
+type AudpPacket struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Record:
+	//
+	//	*AudpPacket_Data
+	//	*AudpPacket_AckOnly
+	//	*AudpPacket_Fec
+	//	*AudpPacket_Probe
+	Record        isAudpPacket_Record `protobuf_oneof:"record"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudpPacket) Reset() {
+	*x = AudpPacket{}
+	mi := &file_libatbus_protocol_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudpPacket) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudpPacket) ProtoMessage() {}
+
+func (x *AudpPacket) ProtoReflect() protoreflect.Message {
+	mi := &file_libatbus_protocol_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudpPacket.ProtoReflect.Descriptor instead.
+func (*AudpPacket) Descriptor() ([]byte, []int) {
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *AudpPacket) GetRecord() isAudpPacket_Record {
+	if x != nil {
+		return x.Record
+	}
+	return nil
+}
+
+func (x *AudpPacket) GetData() *AudpData {
+	if x != nil {
+		if x, ok := x.Record.(*AudpPacket_Data); ok {
+			return x.Data
+		}
+	}
+	return nil
+}
+
+func (x *AudpPacket) GetAckOnly() *AudpAck {
+	if x != nil {
+		if x, ok := x.Record.(*AudpPacket_AckOnly); ok {
+			return x.AckOnly
+		}
+	}
+	return nil
+}
+
+func (x *AudpPacket) GetFec() *AudpFec {
+	if x != nil {
+		if x, ok := x.Record.(*AudpPacket_Fec); ok {
+			return x.Fec
+		}
+	}
+	return nil
+}
+
+func (x *AudpPacket) GetProbe() *AudpProbe {
+	if x != nil {
+		if x, ok := x.Record.(*AudpPacket_Probe); ok {
+			return x.Probe
+		}
+	}
+	return nil
+}
+
+type isAudpPacket_Record interface {
+	isAudpPacket_Record()
+}
+
+type AudpPacket_Data struct {
+	Data *AudpData `protobuf:"bytes,1,opt,name=data,proto3,oneof"`
+}
+
+type AudpPacket_AckOnly struct {
+	AckOnly *AudpAck `protobuf:"bytes,2,opt,name=ack_only,json=ackOnly,proto3,oneof"`
+}
+
+type AudpPacket_Fec struct {
+	Fec *AudpFec `protobuf:"bytes,3,opt,name=fec,proto3,oneof"`
+}
+
+type AudpPacket_Probe struct {
+	Probe *AudpProbe `protobuf:"bytes,4,opt,name=probe,proto3,oneof"`
+}
+
+func (*AudpPacket_Data) isAudpPacket_Record() {}
+
+func (*AudpPacket_AckOnly) isAudpPacket_Record() {}
+
+func (*AudpPacket_Fec) isAudpPacket_Record() {}
+
+func (*AudpPacket_Probe) isAudpPacket_Record() {}
+
 type RegisterData struct {
 	state                         protoimpl.MessageState             `protogen:"open.v1"`
 	BusId                         uint64                             `protobuf:"varint,1,opt,name=bus_id,json=busId,proto3" json:"bus_id,omitempty"`
@@ -1031,13 +1741,15 @@ type RegisterData struct {
 	Scope                         string                             `protobuf:"bytes,12,opt,name=scope,proto3" json:"scope,omitempty"`
 	NamespaceName                 string                             `protobuf:"bytes,13,opt,name=namespace_name,json=namespaceName,proto3" json:"namespace_name,omitempty"`
 	Labels                        map[string]string                  `protobuf:"bytes,14,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Audp                          *AudpTransportParameters           `protobuf:"bytes,15,opt,name=audp,proto3" json:"audp,omitempty"`
+	AudpHandshake                 *AudpRegistration                  `protobuf:"bytes,16,opt,name=audp_handshake,json=audpHandshake,proto3" json:"audp_handshake,omitempty"`
 	unknownFields                 protoimpl.UnknownFields
 	sizeCache                     protoimpl.SizeCache
 }
 
 func (x *RegisterData) Reset() {
 	*x = RegisterData{}
-	mi := &file_libatbus_protocol_proto_msgTypes[7]
+	mi := &file_libatbus_protocol_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1049,7 +1761,7 @@ func (x *RegisterData) String() string {
 func (*RegisterData) ProtoMessage() {}
 
 func (x *RegisterData) ProtoReflect() protoreflect.Message {
-	mi := &file_libatbus_protocol_proto_msgTypes[7]
+	mi := &file_libatbus_protocol_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1062,7 +1774,7 @@ func (x *RegisterData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterData.ProtoReflect.Descriptor instead.
 func (*RegisterData) Descriptor() ([]byte, []int) {
-	return file_libatbus_protocol_proto_rawDescGZIP(), []int{7}
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RegisterData) GetBusId() uint64 {
@@ -1156,6 +1868,20 @@ func (x *RegisterData) GetLabels() map[string]string {
 	return nil
 }
 
+func (x *RegisterData) GetAudp() *AudpTransportParameters {
+	if x != nil {
+		return x.Audp
+	}
+	return nil
+}
+
+func (x *RegisterData) GetAudpHandshake() *AudpRegistration {
+	if x != nil {
+		return x.AudpHandshake
+	}
+	return nil
+}
+
 type HandshakeConfirmData struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sequence      uint64                 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"` // used to prevent duplication
@@ -1165,7 +1891,7 @@ type HandshakeConfirmData struct {
 
 func (x *HandshakeConfirmData) Reset() {
 	*x = HandshakeConfirmData{}
-	mi := &file_libatbus_protocol_proto_msgTypes[8]
+	mi := &file_libatbus_protocol_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1177,7 +1903,7 @@ func (x *HandshakeConfirmData) String() string {
 func (*HandshakeConfirmData) ProtoMessage() {}
 
 func (x *HandshakeConfirmData) ProtoReflect() protoreflect.Message {
-	mi := &file_libatbus_protocol_proto_msgTypes[8]
+	mi := &file_libatbus_protocol_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1190,7 +1916,7 @@ func (x *HandshakeConfirmData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandshakeConfirmData.ProtoReflect.Descriptor instead.
 func (*HandshakeConfirmData) Descriptor() ([]byte, []int) {
-	return file_libatbus_protocol_proto_rawDescGZIP(), []int{8}
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *HandshakeConfirmData) GetSequence() uint64 {
@@ -1214,7 +1940,7 @@ type MessageHeadCrypto struct {
 
 func (x *MessageHeadCrypto) Reset() {
 	*x = MessageHeadCrypto{}
-	mi := &file_libatbus_protocol_proto_msgTypes[9]
+	mi := &file_libatbus_protocol_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1226,7 +1952,7 @@ func (x *MessageHeadCrypto) String() string {
 func (*MessageHeadCrypto) ProtoMessage() {}
 
 func (x *MessageHeadCrypto) ProtoReflect() protoreflect.Message {
-	mi := &file_libatbus_protocol_proto_msgTypes[9]
+	mi := &file_libatbus_protocol_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1239,7 +1965,7 @@ func (x *MessageHeadCrypto) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageHeadCrypto.ProtoReflect.Descriptor instead.
 func (*MessageHeadCrypto) Descriptor() ([]byte, []int) {
-	return file_libatbus_protocol_proto_rawDescGZIP(), []int{9}
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MessageHeadCrypto) GetAlgorithm() ATBUS_CRYPTO_ALGORITHM_TYPE {
@@ -1273,7 +1999,7 @@ type MessageHeadCompression struct {
 
 func (x *MessageHeadCompression) Reset() {
 	*x = MessageHeadCompression{}
-	mi := &file_libatbus_protocol_proto_msgTypes[10]
+	mi := &file_libatbus_protocol_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1285,7 +2011,7 @@ func (x *MessageHeadCompression) String() string {
 func (*MessageHeadCompression) ProtoMessage() {}
 
 func (x *MessageHeadCompression) ProtoReflect() protoreflect.Message {
-	mi := &file_libatbus_protocol_proto_msgTypes[10]
+	mi := &file_libatbus_protocol_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1298,7 +2024,7 @@ func (x *MessageHeadCompression) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageHeadCompression.ProtoReflect.Descriptor instead.
 func (*MessageHeadCompression) Descriptor() ([]byte, []int) {
-	return file_libatbus_protocol_proto_rawDescGZIP(), []int{10}
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MessageHeadCompression) GetType() ATBUS_COMPRESSION_ALGORITHM_TYPE {
@@ -1327,14 +2053,15 @@ type MessageHead struct {
 	// 所以我们每个包是动态决定是否加密的，通过此字段告诉对端如何解包。
 	Compression *MessageHeadCompression `protobuf:"bytes,7,opt,name=compression,proto3" json:"compression,omitempty"`
 	// body size without padding
-	BodySize      uint64 `protobuf:"varint,9,opt,name=body_size,json=bodySize,proto3" json:"body_size,omitempty"`
+	BodySize      uint64          `protobuf:"varint,9,opt,name=body_size,json=bodySize,proto3" json:"body_size,omitempty"`
+	Audp          *AudpLongHeader `protobuf:"bytes,10,opt,name=audp,proto3" json:"audp,omitempty"` // Only on an outer AUDP long header.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MessageHead) Reset() {
 	*x = MessageHead{}
-	mi := &file_libatbus_protocol_proto_msgTypes[11]
+	mi := &file_libatbus_protocol_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1346,7 +2073,7 @@ func (x *MessageHead) String() string {
 func (*MessageHead) ProtoMessage() {}
 
 func (x *MessageHead) ProtoReflect() protoreflect.Message {
-	mi := &file_libatbus_protocol_proto_msgTypes[11]
+	mi := &file_libatbus_protocol_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1359,7 +2086,7 @@ func (x *MessageHead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageHead.ProtoReflect.Descriptor instead.
 func (*MessageHead) Descriptor() ([]byte, []int) {
-	return file_libatbus_protocol_proto_rawDescGZIP(), []int{11}
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MessageHead) GetVersion() int32 {
@@ -1418,6 +2145,13 @@ func (x *MessageHead) GetBodySize() uint64 {
 	return 0
 }
 
+func (x *MessageHead) GetAudp() *AudpLongHeader {
+	if x != nil {
+		return x.Audp
+	}
+	return nil
+}
+
 type MessageBody struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to MessageType:
@@ -1431,6 +2165,7 @@ type MessageBody struct {
 	//	*MessageBody_NodePingReq
 	//	*MessageBody_NodePongRsp
 	//	*MessageBody_HandshakeConfirm
+	//	*MessageBody_AudpPacketData
 	MessageType   isMessageBody_MessageType `protobuf_oneof:"message_type"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1438,7 +2173,7 @@ type MessageBody struct {
 
 func (x *MessageBody) Reset() {
 	*x = MessageBody{}
-	mi := &file_libatbus_protocol_proto_msgTypes[12]
+	mi := &file_libatbus_protocol_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1450,7 +2185,7 @@ func (x *MessageBody) String() string {
 func (*MessageBody) ProtoMessage() {}
 
 func (x *MessageBody) ProtoReflect() protoreflect.Message {
-	mi := &file_libatbus_protocol_proto_msgTypes[12]
+	mi := &file_libatbus_protocol_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1463,7 +2198,7 @@ func (x *MessageBody) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageBody.ProtoReflect.Descriptor instead.
 func (*MessageBody) Descriptor() ([]byte, []int) {
-	return file_libatbus_protocol_proto_rawDescGZIP(), []int{12}
+	return file_libatbus_protocol_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *MessageBody) GetMessageType() isMessageBody_MessageType {
@@ -1554,6 +2289,15 @@ func (x *MessageBody) GetHandshakeConfirm() *HandshakeConfirmData {
 	return nil
 }
 
+func (x *MessageBody) GetAudpPacketData() *AudpPacket {
+	if x != nil {
+		if x, ok := x.MessageType.(*MessageBody_AudpPacketData); ok {
+			return x.AudpPacketData
+		}
+	}
+	return nil
+}
+
 type isMessageBody_MessageType interface {
 	isMessageBody_MessageType()
 }
@@ -1594,6 +2338,10 @@ type MessageBody_HandshakeConfirm struct {
 	HandshakeConfirm *HandshakeConfirmData `protobuf:"bytes,9,opt,name=handshake_confirm,json=handshakeConfirm,proto3,oneof"`
 }
 
+type MessageBody_AudpPacketData struct {
+	AudpPacketData *AudpPacket `protobuf:"bytes,10,opt,name=audp_packet_data,json=audpPacketData,proto3,oneof"` // Consumed by the transport before node dispatch.
+}
+
 func (*MessageBody_CustomCommandReq) isMessageBody_MessageType() {}
 
 func (*MessageBody_CustomCommandRsp) isMessageBody_MessageType() {}
@@ -1611,6 +2359,8 @@ func (*MessageBody_NodePingReq) isMessageBody_MessageType() {}
 func (*MessageBody_NodePongRsp) isMessageBody_MessageType() {}
 
 func (*MessageBody_HandshakeConfirm) isMessageBody_MessageType() {}
+
+func (*MessageBody_AudpPacketData) isMessageBody_MessageType() {}
 
 var File_libatbus_protocol_proto protoreflect.FileDescriptor
 
@@ -1661,7 +2411,59 @@ const file_libatbus_protocol_proto_rawDesc = "" +
 	"\tping_data\x12\x1d\n" +
 	"\n" +
 	"time_point\x18\x01 \x01(\x03R\ttimePoint\x12\\\n" +
-	"\x10crypto_handshake\x18\x02 \x01(\v21.atframework.atbus.protocol.crypto_handshake_dataR\x0fcryptoHandshake\"\xfb\x05\n" +
+	"\x10crypto_handshake\x18\x02 \x01(\v21.atframework.atbus.protocol.crypto_handshake_dataR\x0fcryptoHandshake\"\xb2\x01\n" +
+	"\x19audp_transport_parameters\x12\x14\n" +
+	"\x05flags\x18\x01 \x01(\rR\x05flags\x12\x17\n" +
+	"\amax_udp\x18\x02 \x01(\rR\x06maxUdp\x12\x1b\n" +
+	"\tmax_block\x18\x03 \x01(\rR\bmaxBlock\x12\x19\n" +
+	"\brx_bytes\x18\x04 \x01(\rR\arxBytes\x12\x17\n" +
+	"\arx_mids\x18\x05 \x01(\rR\x06rxMids\x12\x15\n" +
+	"\x06idle_s\x18\x06 \x01(\rR\x05idleS\"\xa4\x01\n" +
+	"\x10audp_long_header\x12'\n" +
+	"\x0fdestination_cid\x18\x01 \x01(\fR\x0edestinationCid\x12\x1d\n" +
+	"\n" +
+	"source_cid\x18\x02 \x01(\fR\tsourceCid\x12#\n" +
+	"\rattempt_nonce\x18\x03 \x01(\fR\fattemptNonce\x12#\n" +
+	"\rpacket_number\x18\x04 \x01(\aR\fpacketNumber\"i\n" +
+	"\raudp_fragment\x12\x10\n" +
+	"\x03mid\x18\x01 \x01(\rR\x03mid\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\rR\x05total\x12\x16\n" +
+	"\x06offset\x18\x03 \x01(\rR\x06offset\x12\x18\n" +
+	"\apayload\x18\x04 \x01(\fR\apayload\"\xa9\x01\n" +
+	"\baudp_ack\x12\x17\n" +
+	"\abase_pn\x18\x01 \x01(\rR\x06basePn\x12\x1a\n" +
+	"\breceived\x18\x02 \x01(\x06R\breceived\x12!\n" +
+	"\fdata_retired\x18\x03 \x01(\rR\vdataRetired\x12#\n" +
+	"\rrecovered_sid\x18\x04 \x01(\rR\frecoveredSid\x12 \n" +
+	"\fack_delay_ms\x18\x05 \x01(\rR\n" +
+	"ackDelayMs\"\xcd\x01\n" +
+	"\x11audp_registration\x12\x16\n" +
+	"\x06cookie\x18\x01 \x01(\fR\x06cookie\x12!\n" +
+	"\funix_seconds\x18\x02 \x01(\x04R\vunixSeconds\x12E\n" +
+	"\bfragment\x18\x03 \x01(\v2).atframework.atbus.protocol.audp_fragmentR\bfragment\x126\n" +
+	"\x03ack\x18\x04 \x01(\v2$.atframework.atbus.protocol.audp_ackR\x03ack\"V\n" +
+	"\vaudp_symbol\x12G\n" +
+	"\tfragments\x18\x01 \x03(\v2).atframework.atbus.protocol.audp_fragmentR\tfragments\"m\n" +
+	"\taudp_data\x12\x10\n" +
+	"\x03sid\x18\x01 \x01(\aR\x03sid\x12\x16\n" +
+	"\x06symbol\x18\x02 \x01(\fR\x06symbol\x126\n" +
+	"\x03ack\x18\x03 \x01(\v2$.atframework.atbus.protocol.audp_ackR\x03ack\"t\n" +
+	"\baudp_fec\x12\x1b\n" +
+	"\tfirst_sid\x18\x01 \x01(\aR\bfirstSid\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\rR\x05count\x12\x1d\n" +
+	"\n" +
+	"length_xor\x18\x03 \x01(\rR\tlengthXor\x12\x16\n" +
+	"\x06parity\x18\x04 \x01(\fR\x06parity\"A\n" +
+	"\n" +
+	"audp_probe\x12\x19\n" +
+	"\budp_size\x18\x01 \x01(\rR\audpSize\x12\x18\n" +
+	"\apadding\x18\x02 \x01(\fR\apadding\"\x91\x02\n" +
+	"\vaudp_packet\x12;\n" +
+	"\x04data\x18\x01 \x01(\v2%.atframework.atbus.protocol.audp_dataH\x00R\x04data\x12A\n" +
+	"\back_only\x18\x02 \x01(\v2$.atframework.atbus.protocol.audp_ackH\x00R\aackOnly\x128\n" +
+	"\x03fec\x18\x03 \x01(\v2$.atframework.atbus.protocol.audp_fecH\x00R\x03fec\x12>\n" +
+	"\x05probe\x18\x04 \x01(\v2&.atframework.atbus.protocol.audp_probeH\x00R\x05probeB\b\n" +
+	"\x06record\"\x9c\a\n" +
 	"\rregister_data\x12\x15\n" +
 	"\x06bus_id\x18\x01 \x01(\x04R\x05busId\x12\x10\n" +
 	"\x03pid\x18\x02 \x01(\x05R\x03pid\x12\x1a\n" +
@@ -1677,7 +2479,9 @@ const file_libatbus_protocol_proto_rawDesc = "" +
 	"\x10crypto_handshake\x18\v \x01(\v21.atframework.atbus.protocol.crypto_handshake_dataR\x0fcryptoHandshake\x12\x14\n" +
 	"\x05scope\x18\f \x01(\tR\x05scope\x12%\n" +
 	"\x0enamespace_name\x18\r \x01(\tR\rnamespaceName\x12M\n" +
-	"\x06labels\x18\x0e \x03(\v25.atframework.atbus.protocol.register_data.LabelsEntryR\x06labels\x1a9\n" +
+	"\x06labels\x18\x0e \x03(\v25.atframework.atbus.protocol.register_data.LabelsEntryR\x06labels\x12I\n" +
+	"\x04audp\x18\x0f \x01(\v25.atframework.atbus.protocol.audp_transport_parametersR\x04audp\x12T\n" +
+	"\x0eaudp_handshake\x18\x10 \x01(\v2-.atframework.atbus.protocol.audp_registrationR\raudpHandshake\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"4\n" +
@@ -1689,7 +2493,7 @@ const file_libatbus_protocol_proto_rawDesc = "" +
 	"\x03aad\x18\v \x01(\fR\x03aad\"\x91\x01\n" +
 	"\x18message_head_compression\x12P\n" +
 	"\x04type\x18\x01 \x01(\x0e2<.atframework.atbus.protocol.ATBUS_COMPRESSION_ALGORITHM_TYPER\x04type\x12#\n" +
-	"\roriginal_size\x18\x02 \x01(\x04R\foriginalSize\"\xdb\x02\n" +
+	"\roriginal_size\x18\x02 \x01(\x04R\foriginalSize\"\x9d\x03\n" +
 	"\fmessage_head\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\x05R\x04type\x12\x1f\n" +
@@ -1699,7 +2503,9 @@ const file_libatbus_protocol_proto_rawDesc = "" +
 	"\rsource_bus_id\x18\x05 \x01(\x04R\vsourceBusId\x12G\n" +
 	"\x06crypto\x18\x06 \x01(\v2/.atframework.atbus.protocol.message_head_cryptoR\x06crypto\x12V\n" +
 	"\vcompression\x18\a \x01(\v24.atframework.atbus.protocol.message_head_compressionR\vcompression\x12\x1b\n" +
-	"\tbody_size\x18\t \x01(\x04R\bbodySize\"\xc3\x06\n" +
+	"\tbody_size\x18\t \x01(\x04R\bbodySize\x12@\n" +
+	"\x04audp\x18\n" +
+	" \x01(\v2,.atframework.atbus.protocol.audp_long_headerR\x04audp\"\x98\a\n" +
 	"\fmessage_body\x12_\n" +
 	"\x12custom_command_req\x18\x01 \x01(\v2/.atframework.atbus.protocol.custom_command_dataH\x00R\x10customCommandReq\x12_\n" +
 	"\x12custom_command_rsp\x18\x02 \x01(\v2/.atframework.atbus.protocol.custom_command_dataH\x00R\x10customCommandRsp\x12X\n" +
@@ -1709,12 +2515,14 @@ const file_libatbus_protocol_proto_rawDesc = "" +
 	"\x11node_register_rsp\x18\x06 \x01(\v2).atframework.atbus.protocol.register_dataH\x00R\x0fnodeRegisterRsp\x12K\n" +
 	"\rnode_ping_req\x18\a \x01(\v2%.atframework.atbus.protocol.ping_dataH\x00R\vnodePingReq\x12K\n" +
 	"\rnode_pong_rsp\x18\b \x01(\v2%.atframework.atbus.protocol.ping_dataH\x00R\vnodePongRsp\x12a\n" +
-	"\x11handshake_confirm\x18\t \x01(\v22.atframework.atbus.protocol.handshake_confirm_dataH\x00R\x10handshakeConfirmB\x0e\n" +
+	"\x11handshake_confirm\x18\t \x01(\v22.atframework.atbus.protocol.handshake_confirm_dataH\x00R\x10handshakeConfirm\x12S\n" +
+	"\x10audp_packet_data\x18\n" +
+	" \x01(\v2'.atframework.atbus.protocol.audp_packetH\x00R\x0eaudpPacketDataB\x0e\n" +
 	"\fmessage_type*|\n" +
 	"\x14ATBUS_PROTOCOL_CONST\x12 \n" +
 	"\x1cATBUS_PROTOCOL_CONST_UNKNOWN\x10\x00\x12\x1a\n" +
-	"\x16ATBUS_PROTOCOL_VERSION\x10\x05\x12\"\n" +
-	"\x1eATBUS_PROTOCOL_MINIMAL_VERSION\x10\x05\x1a\x02\x10\x01*]\n" +
+	"\x16ATBUS_PROTOCOL_VERSION\x10\x06\x12\"\n" +
+	"\x1eATBUS_PROTOCOL_MINIMAL_VERSION\x10\x06\x1a\x02\x10\x01*]\n" +
 	"\x1cATBUS_FORWARD_DATA_FLAG_TYPE\x12\x1a\n" +
 	"\x16FORWARD_DATA_FLAG_NONE\x10\x00\x12!\n" +
 	"\x1dFORWARD_DATA_FLAG_REQUIRE_RSP\x10\x01*O\n" +
@@ -1774,7 +2582,7 @@ func file_libatbus_protocol_proto_rawDescGZIP() []byte {
 }
 
 var file_libatbus_protocol_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_libatbus_protocol_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_libatbus_protocol_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_libatbus_protocol_proto_goTypes = []any{
 	(ATBUS_PROTOCOL_CONST)(0),             // 0: atframework.atbus.protocol.ATBUS_PROTOCOL_CONST
 	(ATBUS_FORWARD_DATA_FLAG_TYPE)(0),     // 1: atframework.atbus.protocol.ATBUS_FORWARD_DATA_FLAG_TYPE
@@ -1791,14 +2599,24 @@ var file_libatbus_protocol_proto_goTypes = []any{
 	(*AccessData)(nil),                    // 12: atframework.atbus.protocol.access_data
 	(*ChannelData)(nil),                   // 13: atframework.atbus.protocol.channel_data
 	(*PingData)(nil),                      // 14: atframework.atbus.protocol.ping_data
-	(*RegisterData)(nil),                  // 15: atframework.atbus.protocol.register_data
-	(*HandshakeConfirmData)(nil),          // 16: atframework.atbus.protocol.handshake_confirm_data
-	(*MessageHeadCrypto)(nil),             // 17: atframework.atbus.protocol.message_head_crypto
-	(*MessageHeadCompression)(nil),        // 18: atframework.atbus.protocol.message_head_compression
-	(*MessageHead)(nil),                   // 19: atframework.atbus.protocol.message_head
-	(*MessageBody)(nil),                   // 20: atframework.atbus.protocol.message_body
-	nil,                                   // 21: atframework.atbus.protocol.channel_data.MatchLabelsEntry
-	nil,                                   // 22: atframework.atbus.protocol.register_data.LabelsEntry
+	(*AudpTransportParameters)(nil),       // 15: atframework.atbus.protocol.audp_transport_parameters
+	(*AudpLongHeader)(nil),                // 16: atframework.atbus.protocol.audp_long_header
+	(*AudpFragment)(nil),                  // 17: atframework.atbus.protocol.audp_fragment
+	(*AudpAck)(nil),                       // 18: atframework.atbus.protocol.audp_ack
+	(*AudpRegistration)(nil),              // 19: atframework.atbus.protocol.audp_registration
+	(*AudpSymbol)(nil),                    // 20: atframework.atbus.protocol.audp_symbol
+	(*AudpData)(nil),                      // 21: atframework.atbus.protocol.audp_data
+	(*AudpFec)(nil),                       // 22: atframework.atbus.protocol.audp_fec
+	(*AudpProbe)(nil),                     // 23: atframework.atbus.protocol.audp_probe
+	(*AudpPacket)(nil),                    // 24: atframework.atbus.protocol.audp_packet
+	(*RegisterData)(nil),                  // 25: atframework.atbus.protocol.register_data
+	(*HandshakeConfirmData)(nil),          // 26: atframework.atbus.protocol.handshake_confirm_data
+	(*MessageHeadCrypto)(nil),             // 27: atframework.atbus.protocol.message_head_crypto
+	(*MessageHeadCompression)(nil),        // 28: atframework.atbus.protocol.message_head_compression
+	(*MessageHead)(nil),                   // 29: atframework.atbus.protocol.message_head
+	(*MessageBody)(nil),                   // 30: atframework.atbus.protocol.message_body
+	nil,                                   // 31: atframework.atbus.protocol.channel_data.MatchLabelsEntry
+	nil,                                   // 32: atframework.atbus.protocol.register_data.LabelsEntry
 }
 var file_libatbus_protocol_proto_depIdxs = []int32{
 	5,  // 0: atframework.atbus.protocol.crypto_handshake_data.type:type_name -> atframework.atbus.protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE
@@ -1807,31 +2625,43 @@ var file_libatbus_protocol_proto_depIdxs = []int32{
 	9,  // 3: atframework.atbus.protocol.custom_command_data.commands:type_name -> atframework.atbus.protocol.custom_command_argv
 	12, // 4: atframework.atbus.protocol.custom_command_data.access_key:type_name -> atframework.atbus.protocol.access_data
 	2,  // 5: atframework.atbus.protocol.access_data.algorithm:type_name -> atframework.atbus.protocol.ATBUS_ACCESS_DATA_ALGORITHM_TYPE
-	21, // 6: atframework.atbus.protocol.channel_data.match_labels:type_name -> atframework.atbus.protocol.channel_data.MatchLabelsEntry
+	31, // 6: atframework.atbus.protocol.channel_data.match_labels:type_name -> atframework.atbus.protocol.channel_data.MatchLabelsEntry
 	8,  // 7: atframework.atbus.protocol.ping_data.crypto_handshake:type_name -> atframework.atbus.protocol.crypto_handshake_data
-	13, // 8: atframework.atbus.protocol.register_data.channels:type_name -> atframework.atbus.protocol.channel_data
-	6,  // 9: atframework.atbus.protocol.register_data.supported_compression_algorithm:type_name -> atframework.atbus.protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE
-	12, // 10: atframework.atbus.protocol.register_data.access_key:type_name -> atframework.atbus.protocol.access_data
-	8,  // 11: atframework.atbus.protocol.register_data.crypto_handshake:type_name -> atframework.atbus.protocol.crypto_handshake_data
-	22, // 12: atframework.atbus.protocol.register_data.labels:type_name -> atframework.atbus.protocol.register_data.LabelsEntry
-	4,  // 13: atframework.atbus.protocol.message_head_crypto.algorithm:type_name -> atframework.atbus.protocol.ATBUS_CRYPTO_ALGORITHM_TYPE
-	6,  // 14: atframework.atbus.protocol.message_head_compression.type:type_name -> atframework.atbus.protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE
-	17, // 15: atframework.atbus.protocol.message_head.crypto:type_name -> atframework.atbus.protocol.message_head_crypto
-	18, // 16: atframework.atbus.protocol.message_head.compression:type_name -> atframework.atbus.protocol.message_head_compression
-	10, // 17: atframework.atbus.protocol.message_body.custom_command_req:type_name -> atframework.atbus.protocol.custom_command_data
-	10, // 18: atframework.atbus.protocol.message_body.custom_command_rsp:type_name -> atframework.atbus.protocol.custom_command_data
-	11, // 19: atframework.atbus.protocol.message_body.data_transform_req:type_name -> atframework.atbus.protocol.forward_data
-	11, // 20: atframework.atbus.protocol.message_body.data_transform_rsp:type_name -> atframework.atbus.protocol.forward_data
-	15, // 21: atframework.atbus.protocol.message_body.node_register_req:type_name -> atframework.atbus.protocol.register_data
-	15, // 22: atframework.atbus.protocol.message_body.node_register_rsp:type_name -> atframework.atbus.protocol.register_data
-	14, // 23: atframework.atbus.protocol.message_body.node_ping_req:type_name -> atframework.atbus.protocol.ping_data
-	14, // 24: atframework.atbus.protocol.message_body.node_pong_rsp:type_name -> atframework.atbus.protocol.ping_data
-	16, // 25: atframework.atbus.protocol.message_body.handshake_confirm:type_name -> atframework.atbus.protocol.handshake_confirm_data
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	17, // 8: atframework.atbus.protocol.audp_registration.fragment:type_name -> atframework.atbus.protocol.audp_fragment
+	18, // 9: atframework.atbus.protocol.audp_registration.ack:type_name -> atframework.atbus.protocol.audp_ack
+	17, // 10: atframework.atbus.protocol.audp_symbol.fragments:type_name -> atframework.atbus.protocol.audp_fragment
+	18, // 11: atframework.atbus.protocol.audp_data.ack:type_name -> atframework.atbus.protocol.audp_ack
+	21, // 12: atframework.atbus.protocol.audp_packet.data:type_name -> atframework.atbus.protocol.audp_data
+	18, // 13: atframework.atbus.protocol.audp_packet.ack_only:type_name -> atframework.atbus.protocol.audp_ack
+	22, // 14: atframework.atbus.protocol.audp_packet.fec:type_name -> atframework.atbus.protocol.audp_fec
+	23, // 15: atframework.atbus.protocol.audp_packet.probe:type_name -> atframework.atbus.protocol.audp_probe
+	13, // 16: atframework.atbus.protocol.register_data.channels:type_name -> atframework.atbus.protocol.channel_data
+	6,  // 17: atframework.atbus.protocol.register_data.supported_compression_algorithm:type_name -> atframework.atbus.protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE
+	12, // 18: atframework.atbus.protocol.register_data.access_key:type_name -> atframework.atbus.protocol.access_data
+	8,  // 19: atframework.atbus.protocol.register_data.crypto_handshake:type_name -> atframework.atbus.protocol.crypto_handshake_data
+	32, // 20: atframework.atbus.protocol.register_data.labels:type_name -> atframework.atbus.protocol.register_data.LabelsEntry
+	15, // 21: atframework.atbus.protocol.register_data.audp:type_name -> atframework.atbus.protocol.audp_transport_parameters
+	19, // 22: atframework.atbus.protocol.register_data.audp_handshake:type_name -> atframework.atbus.protocol.audp_registration
+	4,  // 23: atframework.atbus.protocol.message_head_crypto.algorithm:type_name -> atframework.atbus.protocol.ATBUS_CRYPTO_ALGORITHM_TYPE
+	6,  // 24: atframework.atbus.protocol.message_head_compression.type:type_name -> atframework.atbus.protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE
+	27, // 25: atframework.atbus.protocol.message_head.crypto:type_name -> atframework.atbus.protocol.message_head_crypto
+	28, // 26: atframework.atbus.protocol.message_head.compression:type_name -> atframework.atbus.protocol.message_head_compression
+	16, // 27: atframework.atbus.protocol.message_head.audp:type_name -> atframework.atbus.protocol.audp_long_header
+	10, // 28: atframework.atbus.protocol.message_body.custom_command_req:type_name -> atframework.atbus.protocol.custom_command_data
+	10, // 29: atframework.atbus.protocol.message_body.custom_command_rsp:type_name -> atframework.atbus.protocol.custom_command_data
+	11, // 30: atframework.atbus.protocol.message_body.data_transform_req:type_name -> atframework.atbus.protocol.forward_data
+	11, // 31: atframework.atbus.protocol.message_body.data_transform_rsp:type_name -> atframework.atbus.protocol.forward_data
+	25, // 32: atframework.atbus.protocol.message_body.node_register_req:type_name -> atframework.atbus.protocol.register_data
+	25, // 33: atframework.atbus.protocol.message_body.node_register_rsp:type_name -> atframework.atbus.protocol.register_data
+	14, // 34: atframework.atbus.protocol.message_body.node_ping_req:type_name -> atframework.atbus.protocol.ping_data
+	14, // 35: atframework.atbus.protocol.message_body.node_pong_rsp:type_name -> atframework.atbus.protocol.ping_data
+	26, // 36: atframework.atbus.protocol.message_body.handshake_confirm:type_name -> atframework.atbus.protocol.handshake_confirm_data
+	24, // 37: atframework.atbus.protocol.message_body.audp_packet_data:type_name -> atframework.atbus.protocol.audp_packet
+	38, // [38:38] is the sub-list for method output_type
+	38, // [38:38] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_libatbus_protocol_proto_init() }
@@ -1839,7 +2669,13 @@ func file_libatbus_protocol_proto_init() {
 	if File_libatbus_protocol_proto != nil {
 		return
 	}
-	file_libatbus_protocol_proto_msgTypes[12].OneofWrappers = []any{
+	file_libatbus_protocol_proto_msgTypes[16].OneofWrappers = []any{
+		(*AudpPacket_Data)(nil),
+		(*AudpPacket_AckOnly)(nil),
+		(*AudpPacket_Fec)(nil),
+		(*AudpPacket_Probe)(nil),
+	}
+	file_libatbus_protocol_proto_msgTypes[22].OneofWrappers = []any{
 		(*MessageBody_CustomCommandReq)(nil),
 		(*MessageBody_CustomCommandRsp)(nil),
 		(*MessageBody_DataTransformReq)(nil),
@@ -1849,6 +2685,7 @@ func file_libatbus_protocol_proto_init() {
 		(*MessageBody_NodePingReq)(nil),
 		(*MessageBody_NodePongRsp)(nil),
 		(*MessageBody_HandshakeConfirm)(nil),
+		(*MessageBody_AudpPacketData)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1856,7 +2693,7 @@ func file_libatbus_protocol_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_libatbus_protocol_proto_rawDesc), len(file_libatbus_protocol_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   15,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

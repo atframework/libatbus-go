@@ -6,6 +6,7 @@
 package libatbus_impl
 
 import (
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -124,7 +125,7 @@ func TestNodeDebugLogIsWrittenAtDebugLevel(t *testing.T) {
 
 	// The entries are still there once their level is admitted.
 	sendLogTestMessage(t, sender, receiver)
-	assert.Contains(t, senderOut.content(), "node send message(version=5")
+	assert.Contains(t, senderOut.content(), fmt.Sprintf("node send message(version=%d,", sender.GetProtocolVersion()))
 	assert.Contains(t, senderOut.content(), "write data(")
 	assert.Contains(t, receiverOut.content(), "node receive data length")
 	assert.False(t, strings.Contains(receiverOut.content(), "= %v"), "the length is an attribute, not an unexpanded verb")

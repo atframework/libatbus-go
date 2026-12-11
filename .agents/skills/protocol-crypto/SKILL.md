@@ -18,11 +18,13 @@ Protobuf v3 definition: `protocol/libatbus_protocol.proto`
 - **ping_data** — time_point, crypto_handshake (carries the public key of the key exchange)
 - **crypto_handshake_data** — sequence, key exchange type, KDF types, cipher algorithms, public_key (ECDH point or ML-KEM KeyShareEntry), iv_size, tag_size
 
-Protocol version: `ATBUS_PROTOCOL_VERSION = 5`, minimum: `ATBUS_PROTOCOL_MINIMAL_VERSION = 5`.
+Protocol version: `ATBUS_PROTOCOL_VERSION = 6`, minimum: `ATBUS_PROTOCOL_MINIMAL_VERSION = 6`.
 
 ### Frame Encoding
 
-Wire frame: `[varint(header_len)][protobuf_header][body][padding]`
+Message payload: `[vint(header_len)][protobuf_header][body][padding]`
+
+The stream frame adds a four-byte little-endian checksum and a libatbus vint for the payload length. The v6 checksum is the low 32 bits of unseeded XXH3-64 over the entire message payload. Stream framing verifies it before decoding the protocol version.
 
 **Pack order**: serialize body → compress (if size ≥ threshold) → encrypt (random IV) → serialize header → prepend varint length.
 

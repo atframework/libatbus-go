@@ -41,7 +41,7 @@ var (
 	ErrIncompleteFrame = errors.New("incomplete frame data")
 )
 
-// CalculateHash returns the low 32 bits of the unseeded XXH3-64 checksum.
+// CalculateHash returns the v6 stream checksum: the low 32 bits of unseeded XXH3-64.
 func CalculateHash(payload []byte) uint32 {
 	return uint32(xxh3.Hash(payload))
 }

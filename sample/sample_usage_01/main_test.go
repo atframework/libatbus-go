@@ -624,7 +624,7 @@ func TestCrossLang_GoMultipleMessages(t *testing.T) {
 
 	var conf types.NodeConfigure
 	types.SetDefaultNodeConfigure(&conf)
-
+	conf.CompressionAllowAlgorithms = nil // Keep the large payload above the stream's small-frame threshold.
 	goNode := createAndStartNode(t, 0x12340099, &conf)
 	goNode.SetHostname(crossLangHostname, true)
 
@@ -645,7 +645,7 @@ func TestCrossLang_GoMultipleMessages(t *testing.T) {
 	) error_code.ErrorType {
 		echoCount++
 		lastEchoData = string(data)
-		t.Logf("Echo #%d: %s", echoCount, lastEchoData)
+		t.Logf("Echo #%d: %d bytes", echoCount, len(data))
 		return error_code.EN_ATBUS_ERR_SUCCESS
 	})
 
@@ -653,6 +653,7 @@ func TestCrossLang_GoMultipleMessages(t *testing.T) {
 		"message 1: hello C++",
 		"message 2: cross-language test",
 		"message 3: libatbus-go ↔ libatbus",
+		strings.Repeat("large-frame ", 1024), // Exceeds the stream's small-frame read buffer.
 	}
 
 	for i, msg := range messages {
@@ -667,7 +668,7 @@ func TestCrossLang_GoMultipleMessages(t *testing.T) {
 		}, goNode)
 
 		if lastEchoData != msg {
-			t.Errorf("message %d: echo mismatch: sent %q, got %q", i+1, msg, lastEchoData)
+			t.Errorf("message %d: echo mismatch: sent %d bytes, got %d bytes", i+1, len(msg), len(lastEchoData))
 		}
 	}
 

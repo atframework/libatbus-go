@@ -1271,6 +1271,1595 @@ func (m *PingData) MutableCryptoHandshake() *CryptoHandshakeData {
 	return m.CryptoHandshake
 }
 
+// ===== Clone methods for AudpTransportParameters ===== Message ====
+func (m *AudpTransportParameters) Clone() *AudpTransportParameters {
+	if m == nil {
+		return new(AudpTransportParameters)
+	}
+	return proto.Clone(m).(*AudpTransportParameters)
+}
+
+// ===== Merge methods for AudpTransportParameters ===== Message ====
+func (m *AudpTransportParameters) Merge(src *AudpTransportParameters) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpTransportParameters ===== Message ====
+func (m *AudpTransportParameters) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpTransportParameters ===== Message =====
+func (_ *AudpTransportParameters) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpTransportParameters]()
+}
+
+// ===== Readonly wrapper for AudpTransportParameters ===== Message ====
+type Readonly_AudpTransportParameters struct {
+	protoData     *AudpTransportParameters
+	fieldFlags    uint32
+	fieldMaxUdp   uint32
+	fieldMaxBlock uint32
+	fieldRxBytes  uint32
+	fieldRxMids   uint32
+	fieldIdleS    uint32
+}
+
+func (r *Readonly_AudpTransportParameters) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpTransportParameters) ToReadonly() *Readonly_AudpTransportParameters {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpTransportParameters{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpTransportParameters) CloneMessage() *AudpTransportParameters {
+	if r == nil {
+		return new(AudpTransportParameters)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpTransportParameters) ToMessage() *AudpTransportParameters {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpTransportParameters) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpTransportParameters) initFromProto(src *AudpTransportParameters) {
+	if r == nil || src == nil {
+		return
+	}
+	r.fieldFlags = src.GetFlags()
+	r.fieldMaxUdp = src.GetMaxUdp()
+	r.fieldMaxBlock = src.GetMaxBlock()
+	r.fieldRxBytes = src.GetRxBytes()
+	r.fieldRxMids = src.GetRxMids()
+	r.fieldIdleS = src.GetIdleS()
+}
+
+func (r *Readonly_AudpTransportParameters) GetFlags() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldFlags
+}
+
+func (r *Readonly_AudpTransportParameters) GetMaxUdp() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldMaxUdp
+}
+
+func (r *Readonly_AudpTransportParameters) GetMaxBlock() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldMaxBlock
+}
+
+func (r *Readonly_AudpTransportParameters) GetRxBytes() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldRxBytes
+}
+
+func (r *Readonly_AudpTransportParameters) GetRxMids() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldRxMids
+}
+
+func (r *Readonly_AudpTransportParameters) GetIdleS() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldIdleS
+}
+
+// ===== Clone methods for AudpLongHeader ===== Message ====
+func (m *AudpLongHeader) Clone() *AudpLongHeader {
+	if m == nil {
+		return new(AudpLongHeader)
+	}
+	return proto.Clone(m).(*AudpLongHeader)
+}
+
+// ===== Merge methods for AudpLongHeader ===== Message ====
+func (m *AudpLongHeader) Merge(src *AudpLongHeader) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpLongHeader ===== Message ====
+func (m *AudpLongHeader) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpLongHeader ===== Message =====
+func (_ *AudpLongHeader) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpLongHeader]()
+}
+
+// ===== Readonly wrapper for AudpLongHeader ===== Message ====
+type Readonly_AudpLongHeader struct {
+	protoData           *AudpLongHeader
+	fieldDestinationCid []byte
+	fieldSourceCid      []byte
+	fieldAttemptNonce   []byte
+	fieldPacketNumber   uint32
+}
+
+func (r *Readonly_AudpLongHeader) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpLongHeader) ToReadonly() *Readonly_AudpLongHeader {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpLongHeader{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpLongHeader) CloneMessage() *AudpLongHeader {
+	if r == nil {
+		return new(AudpLongHeader)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpLongHeader) ToMessage() *AudpLongHeader {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpLongHeader) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpLongHeader) initFromProto(src *AudpLongHeader) {
+	if r == nil || src == nil {
+		return
+	}
+	if v := src.GetDestinationCid(); len(v) != 0 {
+		r.fieldDestinationCid = append([]byte(nil), v...)
+	} else {
+		r.fieldDestinationCid = nil
+	}
+	if v := src.GetSourceCid(); len(v) != 0 {
+		r.fieldSourceCid = append([]byte(nil), v...)
+	} else {
+		r.fieldSourceCid = nil
+	}
+	if v := src.GetAttemptNonce(); len(v) != 0 {
+		r.fieldAttemptNonce = append([]byte(nil), v...)
+	} else {
+		r.fieldAttemptNonce = nil
+	}
+	r.fieldPacketNumber = src.GetPacketNumber()
+}
+
+func (r *Readonly_AudpLongHeader) GetDestinationCid() []byte {
+	if r == nil {
+		var zero []byte
+		return zero
+	}
+	if len(r.fieldDestinationCid) == 0 {
+		return r.fieldDestinationCid
+	}
+	dup := make([]byte, len(r.fieldDestinationCid))
+	copy(dup, r.fieldDestinationCid)
+	return dup
+}
+
+func (r *Readonly_AudpLongHeader) GetSourceCid() []byte {
+	if r == nil {
+		var zero []byte
+		return zero
+	}
+	if len(r.fieldSourceCid) == 0 {
+		return r.fieldSourceCid
+	}
+	dup := make([]byte, len(r.fieldSourceCid))
+	copy(dup, r.fieldSourceCid)
+	return dup
+}
+
+func (r *Readonly_AudpLongHeader) GetAttemptNonce() []byte {
+	if r == nil {
+		var zero []byte
+		return zero
+	}
+	if len(r.fieldAttemptNonce) == 0 {
+		return r.fieldAttemptNonce
+	}
+	dup := make([]byte, len(r.fieldAttemptNonce))
+	copy(dup, r.fieldAttemptNonce)
+	return dup
+}
+
+func (r *Readonly_AudpLongHeader) GetPacketNumber() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldPacketNumber
+}
+
+// ===== Clone methods for AudpFragment ===== Message ====
+func (m *AudpFragment) Clone() *AudpFragment {
+	if m == nil {
+		return new(AudpFragment)
+	}
+	return proto.Clone(m).(*AudpFragment)
+}
+
+// ===== Merge methods for AudpFragment ===== Message ====
+func (m *AudpFragment) Merge(src *AudpFragment) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpFragment ===== Message ====
+func (m *AudpFragment) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpFragment ===== Message =====
+func (_ *AudpFragment) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpFragment]()
+}
+
+// ===== Readonly wrapper for AudpFragment ===== Message ====
+type Readonly_AudpFragment struct {
+	protoData    *AudpFragment
+	fieldMid     uint32
+	fieldTotal   uint32
+	fieldOffset  uint32
+	fieldPayload []byte
+}
+
+func (r *Readonly_AudpFragment) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpFragment) ToReadonly() *Readonly_AudpFragment {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpFragment{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpFragment) CloneMessage() *AudpFragment {
+	if r == nil {
+		return new(AudpFragment)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpFragment) ToMessage() *AudpFragment {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpFragment) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpFragment) initFromProto(src *AudpFragment) {
+	if r == nil || src == nil {
+		return
+	}
+	r.fieldMid = src.GetMid()
+	r.fieldTotal = src.GetTotal()
+	r.fieldOffset = src.GetOffset()
+	if v := src.GetPayload(); len(v) != 0 {
+		r.fieldPayload = append([]byte(nil), v...)
+	} else {
+		r.fieldPayload = nil
+	}
+}
+
+func (r *Readonly_AudpFragment) GetMid() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldMid
+}
+
+func (r *Readonly_AudpFragment) GetTotal() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldTotal
+}
+
+func (r *Readonly_AudpFragment) GetOffset() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldOffset
+}
+
+func (r *Readonly_AudpFragment) GetPayload() []byte {
+	if r == nil {
+		var zero []byte
+		return zero
+	}
+	if len(r.fieldPayload) == 0 {
+		return r.fieldPayload
+	}
+	dup := make([]byte, len(r.fieldPayload))
+	copy(dup, r.fieldPayload)
+	return dup
+}
+
+// ===== Clone methods for AudpAck ===== Message ====
+func (m *AudpAck) Clone() *AudpAck {
+	if m == nil {
+		return new(AudpAck)
+	}
+	return proto.Clone(m).(*AudpAck)
+}
+
+// ===== Merge methods for AudpAck ===== Message ====
+func (m *AudpAck) Merge(src *AudpAck) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpAck ===== Message ====
+func (m *AudpAck) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpAck ===== Message =====
+func (_ *AudpAck) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpAck]()
+}
+
+// ===== Readonly wrapper for AudpAck ===== Message ====
+type Readonly_AudpAck struct {
+	protoData         *AudpAck
+	fieldBasePn       uint32
+	fieldReceived     uint64
+	fieldDataRetired  uint32
+	fieldRecoveredSid uint32
+	fieldAckDelayMs   uint32
+}
+
+func (r *Readonly_AudpAck) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpAck) ToReadonly() *Readonly_AudpAck {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpAck{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpAck) CloneMessage() *AudpAck {
+	if r == nil {
+		return new(AudpAck)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpAck) ToMessage() *AudpAck {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpAck) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpAck) initFromProto(src *AudpAck) {
+	if r == nil || src == nil {
+		return
+	}
+	r.fieldBasePn = src.GetBasePn()
+	r.fieldReceived = src.GetReceived()
+	r.fieldDataRetired = src.GetDataRetired()
+	r.fieldRecoveredSid = src.GetRecoveredSid()
+	r.fieldAckDelayMs = src.GetAckDelayMs()
+}
+
+func (r *Readonly_AudpAck) GetBasePn() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldBasePn
+}
+
+func (r *Readonly_AudpAck) GetReceived() uint64 {
+	if r == nil {
+		var zero uint64
+		return zero
+	}
+	return r.fieldReceived
+}
+
+func (r *Readonly_AudpAck) GetDataRetired() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldDataRetired
+}
+
+func (r *Readonly_AudpAck) GetRecoveredSid() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldRecoveredSid
+}
+
+func (r *Readonly_AudpAck) GetAckDelayMs() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldAckDelayMs
+}
+
+// ===== Clone methods for AudpRegistration ===== Message ====
+func (m *AudpRegistration) Clone() *AudpRegistration {
+	if m == nil {
+		return new(AudpRegistration)
+	}
+	return proto.Clone(m).(*AudpRegistration)
+}
+
+// ===== Merge methods for AudpRegistration ===== Message ====
+func (m *AudpRegistration) Merge(src *AudpRegistration) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpRegistration ===== Message ====
+func (m *AudpRegistration) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpRegistration ===== Message =====
+func (_ *AudpRegistration) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpRegistration]()
+}
+
+// ===== Readonly wrapper for AudpRegistration ===== Message ====
+type Readonly_AudpRegistration struct {
+	protoData        *AudpRegistration
+	fieldCookie      []byte
+	fieldUnixSeconds uint64
+	fieldFragment    *Readonly_AudpFragment
+	fieldAck         *Readonly_AudpAck
+}
+
+func (r *Readonly_AudpRegistration) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpRegistration) ToReadonly() *Readonly_AudpRegistration {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpRegistration{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpRegistration) CloneMessage() *AudpRegistration {
+	if r == nil {
+		return new(AudpRegistration)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpRegistration) ToMessage() *AudpRegistration {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpRegistration) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpRegistration) initFromProto(src *AudpRegistration) {
+	if r == nil || src == nil {
+		return
+	}
+	if v := src.GetCookie(); len(v) != 0 {
+		r.fieldCookie = append([]byte(nil), v...)
+	} else {
+		r.fieldCookie = nil
+	}
+	r.fieldUnixSeconds = src.GetUnixSeconds()
+	if v := src.GetFragment(); v != nil {
+		r.fieldFragment = v.ToReadonly()
+	} else {
+		r.fieldFragment = nil
+	}
+	if v := src.GetAck(); v != nil {
+		r.fieldAck = v.ToReadonly()
+	} else {
+		r.fieldAck = nil
+	}
+}
+
+func (r *Readonly_AudpRegistration) GetCookie() []byte {
+	if r == nil {
+		var zero []byte
+		return zero
+	}
+	if len(r.fieldCookie) == 0 {
+		return r.fieldCookie
+	}
+	dup := make([]byte, len(r.fieldCookie))
+	copy(dup, r.fieldCookie)
+	return dup
+}
+
+func (r *Readonly_AudpRegistration) GetUnixSeconds() uint64 {
+	if r == nil {
+		var zero uint64
+		return zero
+	}
+	return r.fieldUnixSeconds
+}
+
+func (r *Readonly_AudpRegistration) GetFragment() *Readonly_AudpFragment {
+	if r == nil {
+		var zero *Readonly_AudpFragment
+		return zero
+	}
+	return r.fieldFragment
+}
+
+func (r *Readonly_AudpRegistration) GetAck() *Readonly_AudpAck {
+	if r == nil {
+		var zero *Readonly_AudpAck
+		return zero
+	}
+	return r.fieldAck
+}
+
+// ===== Mutable methods for AudpRegistration ===== Message =====
+func (m *AudpRegistration) MutableFragment() *AudpFragment {
+	if m.Fragment == nil {
+		m.Fragment = new(AudpFragment)
+	}
+	return m.Fragment
+}
+
+// ===== Mutable methods for AudpRegistration ===== Message =====
+func (m *AudpRegistration) MutableAck() *AudpAck {
+	if m.Ack == nil {
+		m.Ack = new(AudpAck)
+	}
+	return m.Ack
+}
+
+// ===== Clone methods for AudpSymbol ===== Message ====
+func (m *AudpSymbol) Clone() *AudpSymbol {
+	if m == nil {
+		return new(AudpSymbol)
+	}
+	return proto.Clone(m).(*AudpSymbol)
+}
+
+// ===== Merge methods for AudpSymbol ===== Message ====
+func (m *AudpSymbol) Merge(src *AudpSymbol) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpSymbol ===== Message ====
+func (m *AudpSymbol) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpSymbol ===== Message =====
+func (_ *AudpSymbol) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpSymbol]()
+}
+
+// ===== Readonly wrapper for AudpSymbol ===== Message ====
+type Readonly_AudpSymbol struct {
+	protoData      *AudpSymbol
+	fieldFragments []*Readonly_AudpFragment
+}
+
+func (r *Readonly_AudpSymbol) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpSymbol) ToReadonly() *Readonly_AudpSymbol {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpSymbol{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpSymbol) CloneMessage() *AudpSymbol {
+	if r == nil {
+		return new(AudpSymbol)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpSymbol) ToMessage() *AudpSymbol {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpSymbol) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpSymbol) initFromProto(src *AudpSymbol) {
+	if r == nil || src == nil {
+		return
+	}
+	if v := src.GetFragments(); len(v) != 0 {
+		out := make([]*Readonly_AudpFragment, 0, len(v))
+		for _, item := range v {
+			if item == nil {
+				out = append(out, nil)
+				continue
+			}
+			out = append(out, item.ToReadonly())
+		}
+		r.fieldFragments = out
+	} else {
+		r.fieldFragments = nil
+	}
+}
+
+func (r *Readonly_AudpSymbol) GetFragments() []*Readonly_AudpFragment {
+	if r == nil {
+		var zero []*Readonly_AudpFragment
+		return zero
+	}
+	return r.fieldFragments
+}
+
+// ===== Mutable methods for AudpSymbol ===== Repeated =====
+func (m *AudpSymbol) MutableFragments() []*AudpFragment {
+	if m.Fragments == nil {
+		m.Fragments = []*AudpFragment{}
+	}
+	return m.Fragments
+}
+
+// ===== ReverseIfNil methods for AudpSymbol ===== Repeated =====
+func (m *AudpSymbol) ReverseIfNilFragments(l int) []*AudpFragment {
+	if m.Fragments == nil {
+		m.Fragments = make([]*AudpFragment, 0, l)
+	}
+	return m.Fragments
+}
+
+// ===== Append methods for AudpSymbol ===== Repeated =====
+func (m *AudpSymbol) AppendFragments(d *AudpFragment) {
+	if m.Fragments == nil {
+		m.Fragments = []*AudpFragment{}
+	}
+	m.Fragments = append(m.Fragments, d)
+}
+
+// ===== Append methods for AudpSymbol ===== Repeated =====
+func (m *AudpSymbol) AppendAndReverseFragments(l int, d *AudpFragment) {
+	if m.Fragments == nil {
+		m.Fragments = make([]*AudpFragment, 0, l)
+	}
+	m.Fragments = append(m.Fragments, d)
+}
+
+// ===== Add methods for AudpSymbol ===== Repeated =====
+func (m *AudpSymbol) AddFragments() *AudpFragment {
+	if m.Fragments == nil {
+		m.Fragments = []*AudpFragment{}
+	}
+	addValue := new(AudpFragment)
+	m.Fragments = append(m.Fragments, addValue)
+	return addValue
+}
+
+// ===== Merge methods for AudpSymbol ===== Repeated =====
+func (m *AudpSymbol) MergeFragments(d []*AudpFragment) []*AudpFragment {
+	if m.Fragments == nil {
+		m.Fragments = []*AudpFragment{}
+	}
+	m.Fragments = append(m.Fragments, d...)
+	return m.Fragments
+}
+
+// ===== RemoveLast methods for AudpSymbol ===== Repeated =====
+func (m *AudpSymbol) RemoveLastFragments() {
+	if m.Fragments == nil {
+		m.Fragments = []*AudpFragment{}
+	}
+	if len(m.Fragments) != 0 {
+		m.Fragments = m.Fragments[:len(m.Fragments)-1]
+	}
+}
+
+// ===== Clone methods for AudpData ===== Message ====
+func (m *AudpData) Clone() *AudpData {
+	if m == nil {
+		return new(AudpData)
+	}
+	return proto.Clone(m).(*AudpData)
+}
+
+// ===== Merge methods for AudpData ===== Message ====
+func (m *AudpData) Merge(src *AudpData) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpData ===== Message ====
+func (m *AudpData) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpData ===== Message =====
+func (_ *AudpData) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpData]()
+}
+
+// ===== Readonly wrapper for AudpData ===== Message ====
+type Readonly_AudpData struct {
+	protoData   *AudpData
+	fieldSid    uint32
+	fieldSymbol []byte
+	fieldAck    *Readonly_AudpAck
+}
+
+func (r *Readonly_AudpData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpData) ToReadonly() *Readonly_AudpData {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpData{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpData) CloneMessage() *AudpData {
+	if r == nil {
+		return new(AudpData)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpData) ToMessage() *AudpData {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpData) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpData) initFromProto(src *AudpData) {
+	if r == nil || src == nil {
+		return
+	}
+	r.fieldSid = src.GetSid()
+	if v := src.GetSymbol(); len(v) != 0 {
+		r.fieldSymbol = append([]byte(nil), v...)
+	} else {
+		r.fieldSymbol = nil
+	}
+	if v := src.GetAck(); v != nil {
+		r.fieldAck = v.ToReadonly()
+	} else {
+		r.fieldAck = nil
+	}
+}
+
+func (r *Readonly_AudpData) GetSid() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldSid
+}
+
+func (r *Readonly_AudpData) GetSymbol() []byte {
+	if r == nil {
+		var zero []byte
+		return zero
+	}
+	if len(r.fieldSymbol) == 0 {
+		return r.fieldSymbol
+	}
+	dup := make([]byte, len(r.fieldSymbol))
+	copy(dup, r.fieldSymbol)
+	return dup
+}
+
+func (r *Readonly_AudpData) GetAck() *Readonly_AudpAck {
+	if r == nil {
+		var zero *Readonly_AudpAck
+		return zero
+	}
+	return r.fieldAck
+}
+
+// ===== Mutable methods for AudpData ===== Message =====
+func (m *AudpData) MutableAck() *AudpAck {
+	if m.Ack == nil {
+		m.Ack = new(AudpAck)
+	}
+	return m.Ack
+}
+
+// ===== Clone methods for AudpFec ===== Message ====
+func (m *AudpFec) Clone() *AudpFec {
+	if m == nil {
+		return new(AudpFec)
+	}
+	return proto.Clone(m).(*AudpFec)
+}
+
+// ===== Merge methods for AudpFec ===== Message ====
+func (m *AudpFec) Merge(src *AudpFec) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpFec ===== Message ====
+func (m *AudpFec) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpFec ===== Message =====
+func (_ *AudpFec) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpFec]()
+}
+
+// ===== Readonly wrapper for AudpFec ===== Message ====
+type Readonly_AudpFec struct {
+	protoData      *AudpFec
+	fieldFirstSid  uint32
+	fieldCount     uint32
+	fieldLengthXor uint32
+	fieldParity    []byte
+}
+
+func (r *Readonly_AudpFec) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpFec) ToReadonly() *Readonly_AudpFec {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpFec{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpFec) CloneMessage() *AudpFec {
+	if r == nil {
+		return new(AudpFec)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpFec) ToMessage() *AudpFec {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpFec) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpFec) initFromProto(src *AudpFec) {
+	if r == nil || src == nil {
+		return
+	}
+	r.fieldFirstSid = src.GetFirstSid()
+	r.fieldCount = src.GetCount()
+	r.fieldLengthXor = src.GetLengthXor()
+	if v := src.GetParity(); len(v) != 0 {
+		r.fieldParity = append([]byte(nil), v...)
+	} else {
+		r.fieldParity = nil
+	}
+}
+
+func (r *Readonly_AudpFec) GetFirstSid() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldFirstSid
+}
+
+func (r *Readonly_AudpFec) GetCount() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldCount
+}
+
+func (r *Readonly_AudpFec) GetLengthXor() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldLengthXor
+}
+
+func (r *Readonly_AudpFec) GetParity() []byte {
+	if r == nil {
+		var zero []byte
+		return zero
+	}
+	if len(r.fieldParity) == 0 {
+		return r.fieldParity
+	}
+	dup := make([]byte, len(r.fieldParity))
+	copy(dup, r.fieldParity)
+	return dup
+}
+
+// ===== Clone methods for AudpProbe ===== Message ====
+func (m *AudpProbe) Clone() *AudpProbe {
+	if m == nil {
+		return new(AudpProbe)
+	}
+	return proto.Clone(m).(*AudpProbe)
+}
+
+// ===== Merge methods for AudpProbe ===== Message ====
+func (m *AudpProbe) Merge(src *AudpProbe) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpProbe ===== Message ====
+func (m *AudpProbe) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpProbe ===== Message =====
+func (_ *AudpProbe) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpProbe]()
+}
+
+// ===== Readonly wrapper for AudpProbe ===== Message ====
+type Readonly_AudpProbe struct {
+	protoData    *AudpProbe
+	fieldUdpSize uint32
+	fieldPadding []byte
+}
+
+func (r *Readonly_AudpProbe) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpProbe) ToReadonly() *Readonly_AudpProbe {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpProbe{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpProbe) CloneMessage() *AudpProbe {
+	if r == nil {
+		return new(AudpProbe)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpProbe) ToMessage() *AudpProbe {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpProbe) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpProbe) initFromProto(src *AudpProbe) {
+	if r == nil || src == nil {
+		return
+	}
+	r.fieldUdpSize = src.GetUdpSize()
+	if v := src.GetPadding(); len(v) != 0 {
+		r.fieldPadding = append([]byte(nil), v...)
+	} else {
+		r.fieldPadding = nil
+	}
+}
+
+func (r *Readonly_AudpProbe) GetUdpSize() uint32 {
+	if r == nil {
+		var zero uint32
+		return zero
+	}
+	return r.fieldUdpSize
+}
+
+func (r *Readonly_AudpProbe) GetPadding() []byte {
+	if r == nil {
+		var zero []byte
+		return zero
+	}
+	if len(r.fieldPadding) == 0 {
+		return r.fieldPadding
+	}
+	dup := make([]byte, len(r.fieldPadding))
+	copy(dup, r.fieldPadding)
+	return dup
+}
+
+// ===== Clone methods for AudpPacket ===== Message ====
+func (m *AudpPacket) Clone() *AudpPacket {
+	if m == nil {
+		return new(AudpPacket)
+	}
+	return proto.Clone(m).(*AudpPacket)
+}
+
+// ===== Merge methods for AudpPacket ===== Message ====
+func (m *AudpPacket) Merge(src *AudpPacket) {
+	if m == nil {
+		return
+	}
+	proto.Merge(m, src)
+}
+
+// ===== SlogValue methods for AudpPacket ===== Message ====
+func (m *AudpPacket) LogValue() slog.Value {
+	return slog.StringValue(pu.MessageReadableTextIndent(m))
+}
+
+// ===== GetMessageReflectType methods for AudpPacket ===== Message =====
+func (_ *AudpPacket) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket]()
+}
+
+// ===== Readonly wrapper for AudpPacket ===== Message ====
+type Readonly_AudpPacket struct {
+	protoData   *AudpPacket
+	fieldRecord getReadonlyAudpPacket_Record
+}
+
+func (r *Readonly_AudpPacket) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
+	if r == nil || r.protoData == nil {
+		return nil
+	}
+	return r.protoData.ProtoReflect()
+}
+
+func (m *AudpPacket) ToReadonly() *Readonly_AudpPacket {
+	if m == nil {
+		return nil
+	}
+	clone := m.Clone()
+	ro := &Readonly_AudpPacket{protoData: clone}
+	ro.initFromProto(clone)
+	return ro
+}
+
+func (r *Readonly_AudpPacket) CloneMessage() *AudpPacket {
+	if r == nil {
+		return new(AudpPacket)
+	}
+	return r.protoData.Clone()
+}
+
+func (r *Readonly_AudpPacket) ToMessage() *AudpPacket {
+	return r.CloneMessage()
+}
+
+func (r Readonly_AudpPacket) LogValue() slog.Value {
+	return r.protoData.LogValue()
+}
+
+func (r *Readonly_AudpPacket) initFromProto(src *AudpPacket) {
+	if r == nil || src == nil {
+		return
+	}
+	switch v := src.Record.(type) {
+	case *AudpPacket_Data:
+		var inner *Readonly_AudpData
+		if nested := v.Data; nested != nil {
+			inner = nested.ToReadonly()
+		}
+		r.fieldRecord = &Readonly_AudpPacket_Data{value: inner}
+	case *AudpPacket_AckOnly:
+		var inner *Readonly_AudpAck
+		if nested := v.AckOnly; nested != nil {
+			inner = nested.ToReadonly()
+		}
+		r.fieldRecord = &Readonly_AudpPacket_AckOnly{value: inner}
+	case *AudpPacket_Fec:
+		var inner *Readonly_AudpFec
+		if nested := v.Fec; nested != nil {
+			inner = nested.ToReadonly()
+		}
+		r.fieldRecord = &Readonly_AudpPacket_Fec{value: inner}
+	case *AudpPacket_Probe:
+		var inner *Readonly_AudpProbe
+		if nested := v.Probe; nested != nil {
+			inner = nested.ToReadonly()
+		}
+		r.fieldRecord = &Readonly_AudpPacket_Probe{value: inner}
+	default:
+		r.fieldRecord = nil
+	}
+}
+
+func (r *Readonly_AudpPacket) GetData() *Readonly_AudpData {
+	if r == nil {
+		var zero *Readonly_AudpData
+		return zero
+	}
+	if x, ok := r.fieldRecord.(*Readonly_AudpPacket_Data); ok && x != nil {
+		return x.GetData()
+	}
+	var zero *Readonly_AudpData
+	return zero
+}
+
+func (r *Readonly_AudpPacket) GetAckOnly() *Readonly_AudpAck {
+	if r == nil {
+		var zero *Readonly_AudpAck
+		return zero
+	}
+	if x, ok := r.fieldRecord.(*Readonly_AudpPacket_AckOnly); ok && x != nil {
+		return x.GetAckOnly()
+	}
+	var zero *Readonly_AudpAck
+	return zero
+}
+
+func (r *Readonly_AudpPacket) GetFec() *Readonly_AudpFec {
+	if r == nil {
+		var zero *Readonly_AudpFec
+		return zero
+	}
+	if x, ok := r.fieldRecord.(*Readonly_AudpPacket_Fec); ok && x != nil {
+		return x.GetFec()
+	}
+	var zero *Readonly_AudpFec
+	return zero
+}
+
+func (r *Readonly_AudpPacket) GetProbe() *Readonly_AudpProbe {
+	if r == nil {
+		var zero *Readonly_AudpProbe
+		return zero
+	}
+	if x, ok := r.fieldRecord.(*Readonly_AudpPacket_Probe); ok && x != nil {
+		return x.GetProbe()
+	}
+	var zero *Readonly_AudpProbe
+	return zero
+}
+
+func (r *Readonly_AudpPacket) GetRecordOneofCase() AudpPacket_EnRecordID {
+	if r == nil {
+		return 0
+	}
+	if r.fieldRecord == nil {
+		return AudpPacket_EnRecordID_NONE
+	}
+	return r.fieldRecord.GetAudpPacket_Record()
+}
+
+func (r *Readonly_AudpPacket) GetRecordTypeID() lu.TypeID {
+	if r == nil {
+		return 0
+	}
+	if r.fieldRecord == nil {
+		return 0
+	}
+	return r.fieldRecord.GetTypeIDAudpPacket_Record()
+}
+
+// ===== Readonly interface for AudpPacket Oneof Record ===== Oneof ====
+type getReadonlyAudpPacket_Record interface {
+	GetAudpPacket_Record() AudpPacket_EnRecordID
+	GetTypeIDAudpPacket_Record() lu.TypeID
+}
+
+// ===== Readonly struct for AudpPacket_Data ===== Oneof option ====
+type Readonly_AudpPacket_Data struct {
+	value *Readonly_AudpData
+}
+
+func (r *Readonly_AudpPacket_Data) GetAudpPacket_Record() AudpPacket_EnRecordID {
+	return AudpPacket_EnRecordID_Data
+}
+
+func (r *Readonly_AudpPacket_Data) GetTypeIDAudpPacket_Record() lu.TypeID {
+	return GetTypeIDAudpPacket_Data()
+}
+
+func (r *Readonly_AudpPacket_Data) GetData() *Readonly_AudpData {
+	if r == nil {
+		var zero *Readonly_AudpData
+		return zero
+	}
+	return r.value
+}
+
+// ===== Readonly struct for AudpPacket_AckOnly ===== Oneof option ====
+type Readonly_AudpPacket_AckOnly struct {
+	value *Readonly_AudpAck
+}
+
+func (r *Readonly_AudpPacket_AckOnly) GetAudpPacket_Record() AudpPacket_EnRecordID {
+	return AudpPacket_EnRecordID_AckOnly
+}
+
+func (r *Readonly_AudpPacket_AckOnly) GetTypeIDAudpPacket_Record() lu.TypeID {
+	return GetTypeIDAudpPacket_AckOnly()
+}
+
+func (r *Readonly_AudpPacket_AckOnly) GetAckOnly() *Readonly_AudpAck {
+	if r == nil {
+		var zero *Readonly_AudpAck
+		return zero
+	}
+	return r.value
+}
+
+// ===== Readonly struct for AudpPacket_Fec ===== Oneof option ====
+type Readonly_AudpPacket_Fec struct {
+	value *Readonly_AudpFec
+}
+
+func (r *Readonly_AudpPacket_Fec) GetAudpPacket_Record() AudpPacket_EnRecordID {
+	return AudpPacket_EnRecordID_Fec
+}
+
+func (r *Readonly_AudpPacket_Fec) GetTypeIDAudpPacket_Record() lu.TypeID {
+	return GetTypeIDAudpPacket_Fec()
+}
+
+func (r *Readonly_AudpPacket_Fec) GetFec() *Readonly_AudpFec {
+	if r == nil {
+		var zero *Readonly_AudpFec
+		return zero
+	}
+	return r.value
+}
+
+// ===== Readonly struct for AudpPacket_Probe ===== Oneof option ====
+type Readonly_AudpPacket_Probe struct {
+	value *Readonly_AudpProbe
+}
+
+func (r *Readonly_AudpPacket_Probe) GetAudpPacket_Record() AudpPacket_EnRecordID {
+	return AudpPacket_EnRecordID_Probe
+}
+
+func (r *Readonly_AudpPacket_Probe) GetTypeIDAudpPacket_Record() lu.TypeID {
+	return GetTypeIDAudpPacket_Probe()
+}
+
+func (r *Readonly_AudpPacket_Probe) GetProbe() *Readonly_AudpProbe {
+	if r == nil {
+		var zero *Readonly_AudpProbe
+		return zero
+	}
+	return r.value
+}
+
+// ===== Case Enum for AudpPacket Oneof Record ===== Oneof =====
+type AudpPacket_EnRecordID int32
+
+const (
+	AudpPacket_EnRecordID_NONE    AudpPacket_EnRecordID = 0 // none
+	AudpPacket_EnRecordID_Data    AudpPacket_EnRecordID = 1 // data
+	AudpPacket_EnRecordID_AckOnly AudpPacket_EnRecordID = 2 // ack_only
+	AudpPacket_EnRecordID_Fec     AudpPacket_EnRecordID = 3 // fec
+	AudpPacket_EnRecordID_Probe   AudpPacket_EnRecordID = 4 // probe
+)
+
+// ===== GetCase interface for AudpPacket Oneof Record ===== Oneof =====
+type getAudpPacket_Record interface {
+	GetAudpPacket_Record() AudpPacket_EnRecordID
+	GetTypeIDAudpPacket_Record() lu.TypeID
+	GetFieldNameAudpPacket_Record() string
+}
+
+// ===== GetCase methods for AudpPacket Oneof Record ===== Oneof =====
+func (m *AudpPacket) GetRecordOneofCase() AudpPacket_EnRecordID {
+	if m == nil {
+		return 0
+	}
+	v, ok := m.Record.(getAudpPacket_Record)
+	if !ok {
+		return 0
+	}
+	return v.GetAudpPacket_Record()
+}
+
+func (m *AudpPacket) GetRecordOneofName() string {
+	if m == nil {
+		return ""
+	}
+	v, ok := m.Record.(getAudpPacket_Record)
+	if !ok {
+		return ""
+	}
+	return v.GetFieldNameAudpPacket_Record()
+}
+
+// ===== GetOneofTypeID methods for AudpPacket Oneof Record ===== Oneof =====
+func (m *AudpPacket) GetRecordTypeID() lu.TypeID {
+	if m == nil {
+		return 0
+	}
+	v, ok := m.Record.(getAudpPacket_Record)
+	if !ok {
+		return 0
+	}
+	return v.GetTypeIDAudpPacket_Record()
+}
+
+// ===== Mutable methods for AudpPacket ===== Oneof =====
+func (m *AudpPacket) MutableData() *AudpData {
+	if x, ok := m.Record.(*AudpPacket_Data); ok {
+		return x.MutableData()
+	}
+	x := new(AudpPacket_Data)
+	m.Record = x
+	return x.MutableData()
+}
+
+// ===== Get reflect Type for AudpPacket Oneof Record ===== Oneof =====
+func GetTypeIDAudpPacket_Data() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Data]()
+}
+func (_ *AudpPacket_Data) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Data]()
+}
+
+// ===== Mutable Message method for AudpPacket Oneof AudpPacket_Data ===== Oneof =====
+func (m *AudpPacket_Data) MutableData() *AudpData {
+	if m.Data == nil {
+		m.Data = new(AudpData)
+	}
+	return m.Data
+}
+
+// ===== Oneof Interface for AudpPacket Oneof AudpPacket_Data ===== Oneof =====
+func (m *AudpPacket_Data) GetAudpPacket_Record() AudpPacket_EnRecordID {
+	return AudpPacket_EnRecordID_Data
+}
+func (m *AudpPacket_Data) GetTypeIDAudpPacket_Record() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Data]()
+}
+func (m *AudpPacket_Data) GetFieldNameAudpPacket_Record() string {
+	return "data"
+}
+
+// ===== Mutable methods for AudpPacket ===== Oneof =====
+func (m *AudpPacket) MutableAckOnly() *AudpAck {
+	if x, ok := m.Record.(*AudpPacket_AckOnly); ok {
+		return x.MutableAckOnly()
+	}
+	x := new(AudpPacket_AckOnly)
+	m.Record = x
+	return x.MutableAckOnly()
+}
+
+// ===== Get reflect Type for AudpPacket Oneof Record ===== Oneof =====
+func GetTypeIDAudpPacket_AckOnly() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_AckOnly]()
+}
+func (_ *AudpPacket_AckOnly) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_AckOnly]()
+}
+
+// ===== Mutable Message method for AudpPacket Oneof AudpPacket_AckOnly ===== Oneof =====
+func (m *AudpPacket_AckOnly) MutableAckOnly() *AudpAck {
+	if m.AckOnly == nil {
+		m.AckOnly = new(AudpAck)
+	}
+	return m.AckOnly
+}
+
+// ===== Oneof Interface for AudpPacket Oneof AudpPacket_AckOnly ===== Oneof =====
+func (m *AudpPacket_AckOnly) GetAudpPacket_Record() AudpPacket_EnRecordID {
+	return AudpPacket_EnRecordID_AckOnly
+}
+func (m *AudpPacket_AckOnly) GetTypeIDAudpPacket_Record() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_AckOnly]()
+}
+func (m *AudpPacket_AckOnly) GetFieldNameAudpPacket_Record() string {
+	return "ack_only"
+}
+
+// ===== Mutable methods for AudpPacket ===== Oneof =====
+func (m *AudpPacket) MutableFec() *AudpFec {
+	if x, ok := m.Record.(*AudpPacket_Fec); ok {
+		return x.MutableFec()
+	}
+	x := new(AudpPacket_Fec)
+	m.Record = x
+	return x.MutableFec()
+}
+
+// ===== Get reflect Type for AudpPacket Oneof Record ===== Oneof =====
+func GetTypeIDAudpPacket_Fec() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Fec]()
+}
+func (_ *AudpPacket_Fec) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Fec]()
+}
+
+// ===== Mutable Message method for AudpPacket Oneof AudpPacket_Fec ===== Oneof =====
+func (m *AudpPacket_Fec) MutableFec() *AudpFec {
+	if m.Fec == nil {
+		m.Fec = new(AudpFec)
+	}
+	return m.Fec
+}
+
+// ===== Oneof Interface for AudpPacket Oneof AudpPacket_Fec ===== Oneof =====
+func (m *AudpPacket_Fec) GetAudpPacket_Record() AudpPacket_EnRecordID {
+	return AudpPacket_EnRecordID_Fec
+}
+func (m *AudpPacket_Fec) GetTypeIDAudpPacket_Record() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Fec]()
+}
+func (m *AudpPacket_Fec) GetFieldNameAudpPacket_Record() string {
+	return "fec"
+}
+
+// ===== Mutable methods for AudpPacket ===== Oneof =====
+func (m *AudpPacket) MutableProbe() *AudpProbe {
+	if x, ok := m.Record.(*AudpPacket_Probe); ok {
+		return x.MutableProbe()
+	}
+	x := new(AudpPacket_Probe)
+	m.Record = x
+	return x.MutableProbe()
+}
+
+// ===== Get reflect Type for AudpPacket Oneof Record ===== Oneof =====
+func GetTypeIDAudpPacket_Probe() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Probe]()
+}
+func (_ *AudpPacket_Probe) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Probe]()
+}
+
+// ===== Mutable Message method for AudpPacket Oneof AudpPacket_Probe ===== Oneof =====
+func (m *AudpPacket_Probe) MutableProbe() *AudpProbe {
+	if m.Probe == nil {
+		m.Probe = new(AudpProbe)
+	}
+	return m.Probe
+}
+
+// ===== Oneof Interface for AudpPacket Oneof AudpPacket_Probe ===== Oneof =====
+func (m *AudpPacket_Probe) GetAudpPacket_Record() AudpPacket_EnRecordID {
+	return AudpPacket_EnRecordID_Probe
+}
+func (m *AudpPacket_Probe) GetTypeIDAudpPacket_Record() lu.TypeID {
+	return lu.GetTypeIDOf[AudpPacket_Probe]()
+}
+func (m *AudpPacket_Probe) GetFieldNameAudpPacket_Record() string {
+	return "probe"
+}
+
 // ===== Clone methods for RegisterData ===== Message ====
 func (m *RegisterData) Clone() *RegisterData {
 	if m == nil {
@@ -1313,6 +2902,8 @@ type Readonly_RegisterData struct {
 	fieldScope                         string
 	fieldNamespaceName                 string
 	fieldLabels                        map[string]string
+	fieldAudp                          *Readonly_AudpTransportParameters
+	fieldAudpHandshake                 *Readonly_AudpRegistration
 }
 
 func (r *Readonly_RegisterData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
@@ -1403,6 +2994,16 @@ func (r *Readonly_RegisterData) initFromProto(src *RegisterData) {
 		r.fieldLabels = copied
 	} else {
 		r.fieldLabels = nil
+	}
+	if v := src.GetAudp(); v != nil {
+		r.fieldAudp = v.ToReadonly()
+	} else {
+		r.fieldAudp = nil
+	}
+	if v := src.GetAudpHandshake(); v != nil {
+		r.fieldAudpHandshake = v.ToReadonly()
+	} else {
+		r.fieldAudpHandshake = nil
 	}
 }
 
@@ -1508,6 +3109,22 @@ func (r *Readonly_RegisterData) GetLabels() map[string]string {
 		return zero
 	}
 	return r.fieldLabels
+}
+
+func (r *Readonly_RegisterData) GetAudp() *Readonly_AudpTransportParameters {
+	if r == nil {
+		var zero *Readonly_AudpTransportParameters
+		return zero
+	}
+	return r.fieldAudp
+}
+
+func (r *Readonly_RegisterData) GetAudpHandshake() *Readonly_AudpRegistration {
+	if r == nil {
+		var zero *Readonly_AudpRegistration
+		return zero
+	}
+	return r.fieldAudpHandshake
 }
 
 // ===== Mutable methods for RegisterData ===== Repeated =====
@@ -1695,6 +3312,22 @@ func (m *RegisterData) MutableLabels() map[string]string {
 		m.Labels = make(map[string]string, 0)
 	}
 	return m.Labels
+}
+
+// ===== Mutable methods for RegisterData ===== Message =====
+func (m *RegisterData) MutableAudp() *AudpTransportParameters {
+	if m.Audp == nil {
+		m.Audp = new(AudpTransportParameters)
+	}
+	return m.Audp
+}
+
+// ===== Mutable methods for RegisterData ===== Message =====
+func (m *RegisterData) MutableAudpHandshake() *AudpRegistration {
+	if m.AudpHandshake == nil {
+		m.AudpHandshake = new(AudpRegistration)
+	}
+	return m.AudpHandshake
 }
 
 // ===== Clone methods for HandshakeConfirmData ===== Message ====
@@ -2019,6 +3652,7 @@ type Readonly_MessageHead struct {
 	fieldCrypto      *Readonly_MessageHeadCrypto
 	fieldCompression *Readonly_MessageHeadCompression
 	fieldBodySize    uint64
+	fieldAudp        *Readonly_AudpLongHeader
 }
 
 func (r *Readonly_MessageHead) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
@@ -2073,6 +3707,11 @@ func (r *Readonly_MessageHead) initFromProto(src *MessageHead) {
 		r.fieldCompression = nil
 	}
 	r.fieldBodySize = src.GetBodySize()
+	if v := src.GetAudp(); v != nil {
+		r.fieldAudp = v.ToReadonly()
+	} else {
+		r.fieldAudp = nil
+	}
 }
 
 func (r *Readonly_MessageHead) GetVersion() int32 {
@@ -2139,6 +3778,14 @@ func (r *Readonly_MessageHead) GetBodySize() uint64 {
 	return r.fieldBodySize
 }
 
+func (r *Readonly_MessageHead) GetAudp() *Readonly_AudpLongHeader {
+	if r == nil {
+		var zero *Readonly_AudpLongHeader
+		return zero
+	}
+	return r.fieldAudp
+}
+
 // ===== Mutable methods for MessageHead ===== Message =====
 func (m *MessageHead) MutableCrypto() *MessageHeadCrypto {
 	if m.Crypto == nil {
@@ -2153,6 +3800,14 @@ func (m *MessageHead) MutableCompression() *MessageHeadCompression {
 		m.Compression = new(MessageHeadCompression)
 	}
 	return m.Compression
+}
+
+// ===== Mutable methods for MessageHead ===== Message =====
+func (m *MessageHead) MutableAudp() *AudpLongHeader {
+	if m.Audp == nil {
+		m.Audp = new(AudpLongHeader)
+	}
+	return m.Audp
 }
 
 // ===== Clone methods for MessageBody ===== Message ====
@@ -2278,6 +3933,12 @@ func (r *Readonly_MessageBody) initFromProto(src *MessageBody) {
 			inner = nested.ToReadonly()
 		}
 		r.fieldMessageType = &Readonly_MessageBody_HandshakeConfirm{value: inner}
+	case *MessageBody_AudpPacketData:
+		var inner *Readonly_AudpPacket
+		if nested := v.AudpPacketData; nested != nil {
+			inner = nested.ToReadonly()
+		}
+		r.fieldMessageType = &Readonly_MessageBody_AudpPacketData{value: inner}
 	default:
 		r.fieldMessageType = nil
 	}
@@ -2388,6 +4049,18 @@ func (r *Readonly_MessageBody) GetHandshakeConfirm() *Readonly_HandshakeConfirmD
 		return x.GetHandshakeConfirm()
 	}
 	var zero *Readonly_HandshakeConfirmData
+	return zero
+}
+
+func (r *Readonly_MessageBody) GetAudpPacketData() *Readonly_AudpPacket {
+	if r == nil {
+		var zero *Readonly_AudpPacket
+		return zero
+	}
+	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_AudpPacketData); ok && x != nil {
+		return x.GetAudpPacketData()
+	}
+	var zero *Readonly_AudpPacket
 	return zero
 }
 
@@ -2606,20 +4279,42 @@ func (r *Readonly_MessageBody_HandshakeConfirm) GetHandshakeConfirm() *Readonly_
 	return r.value
 }
 
+// ===== Readonly struct for MessageBody_AudpPacketData ===== Oneof option ====
+type Readonly_MessageBody_AudpPacketData struct {
+	value *Readonly_AudpPacket
+}
+
+func (r *Readonly_MessageBody_AudpPacketData) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
+	return MessageBody_EnMessageTypeID_AudpPacketData
+}
+
+func (r *Readonly_MessageBody_AudpPacketData) GetTypeIDMessageBody_MessageType() lu.TypeID {
+	return GetTypeIDMessageBody_AudpPacketData()
+}
+
+func (r *Readonly_MessageBody_AudpPacketData) GetAudpPacketData() *Readonly_AudpPacket {
+	if r == nil {
+		var zero *Readonly_AudpPacket
+		return zero
+	}
+	return r.value
+}
+
 // ===== Case Enum for MessageBody Oneof MessageType ===== Oneof =====
 type MessageBody_EnMessageTypeID int32
 
 const (
-	MessageBody_EnMessageTypeID_NONE             MessageBody_EnMessageTypeID = 0 // none
-	MessageBody_EnMessageTypeID_CustomCommandReq MessageBody_EnMessageTypeID = 1 // custom_command_req
-	MessageBody_EnMessageTypeID_CustomCommandRsp MessageBody_EnMessageTypeID = 2 // custom_command_rsp
-	MessageBody_EnMessageTypeID_DataTransformReq MessageBody_EnMessageTypeID = 3 // data_transform_req
-	MessageBody_EnMessageTypeID_DataTransformRsp MessageBody_EnMessageTypeID = 4 // data_transform_rsp
-	MessageBody_EnMessageTypeID_NodeRegisterReq  MessageBody_EnMessageTypeID = 5 // node_register_req
-	MessageBody_EnMessageTypeID_NodeRegisterRsp  MessageBody_EnMessageTypeID = 6 // node_register_rsp
-	MessageBody_EnMessageTypeID_NodePingReq      MessageBody_EnMessageTypeID = 7 // node_ping_req
-	MessageBody_EnMessageTypeID_NodePongRsp      MessageBody_EnMessageTypeID = 8 // node_pong_rsp
-	MessageBody_EnMessageTypeID_HandshakeConfirm MessageBody_EnMessageTypeID = 9 // handshake_confirm
+	MessageBody_EnMessageTypeID_NONE             MessageBody_EnMessageTypeID = 0  // none
+	MessageBody_EnMessageTypeID_CustomCommandReq MessageBody_EnMessageTypeID = 1  // custom_command_req
+	MessageBody_EnMessageTypeID_CustomCommandRsp MessageBody_EnMessageTypeID = 2  // custom_command_rsp
+	MessageBody_EnMessageTypeID_DataTransformReq MessageBody_EnMessageTypeID = 3  // data_transform_req
+	MessageBody_EnMessageTypeID_DataTransformRsp MessageBody_EnMessageTypeID = 4  // data_transform_rsp
+	MessageBody_EnMessageTypeID_NodeRegisterReq  MessageBody_EnMessageTypeID = 5  // node_register_req
+	MessageBody_EnMessageTypeID_NodeRegisterRsp  MessageBody_EnMessageTypeID = 6  // node_register_rsp
+	MessageBody_EnMessageTypeID_NodePingReq      MessageBody_EnMessageTypeID = 7  // node_ping_req
+	MessageBody_EnMessageTypeID_NodePongRsp      MessageBody_EnMessageTypeID = 8  // node_pong_rsp
+	MessageBody_EnMessageTypeID_HandshakeConfirm MessageBody_EnMessageTypeID = 9  // handshake_confirm
+	MessageBody_EnMessageTypeID_AudpPacketData   MessageBody_EnMessageTypeID = 10 // audp_packet_data
 )
 
 // ===== GetCase interface for MessageBody Oneof MessageType ===== Oneof =====
@@ -2995,4 +4690,41 @@ func (m *MessageBody_HandshakeConfirm) GetTypeIDMessageBody_MessageType() lu.Typ
 }
 func (m *MessageBody_HandshakeConfirm) GetFieldNameMessageBody_MessageType() string {
 	return "handshake_confirm"
+}
+
+// ===== Mutable methods for MessageBody ===== Oneof =====
+func (m *MessageBody) MutableAudpPacketData() *AudpPacket {
+	if x, ok := m.MessageType.(*MessageBody_AudpPacketData); ok {
+		return x.MutableAudpPacketData()
+	}
+	x := new(MessageBody_AudpPacketData)
+	m.MessageType = x
+	return x.MutableAudpPacketData()
+}
+
+// ===== Get reflect Type for MessageBody Oneof MessageType ===== Oneof =====
+func GetTypeIDMessageBody_AudpPacketData() lu.TypeID {
+	return lu.GetTypeIDOf[MessageBody_AudpPacketData]()
+}
+func (_ *MessageBody_AudpPacketData) GetTypeID() lu.TypeID {
+	return lu.GetTypeIDOf[MessageBody_AudpPacketData]()
+}
+
+// ===== Mutable Message method for MessageBody Oneof MessageBody_AudpPacketData ===== Oneof =====
+func (m *MessageBody_AudpPacketData) MutableAudpPacketData() *AudpPacket {
+	if m.AudpPacketData == nil {
+		m.AudpPacketData = new(AudpPacket)
+	}
+	return m.AudpPacketData
+}
+
+// ===== Oneof Interface for MessageBody Oneof MessageBody_AudpPacketData ===== Oneof =====
+func (m *MessageBody_AudpPacketData) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
+	return MessageBody_EnMessageTypeID_AudpPacketData
+}
+func (m *MessageBody_AudpPacketData) GetTypeIDMessageBody_MessageType() lu.TypeID {
+	return lu.GetTypeIDOf[MessageBody_AudpPacketData]()
+}
+func (m *MessageBody_AudpPacketData) GetFieldNameMessageBody_MessageType() string {
+	return "audp_packet_data"
 }

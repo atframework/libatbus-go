@@ -31,6 +31,12 @@ func TestCalculateHashXXH3Vectors(t *testing.T) {
 	}
 }
 
+func TestUnpackFrameRejectsV5Checksum(t *testing.T) {
+	// MurmurHash3 x86_32 with seed 0 gives 0xf6a5c420 for "foo".
+	frame := []byte{0x20, 0xc4, 0xa5, 0xf6, 0x03, 'f', 'o', 'o'}
+	assert.ErrorIs(t, UnpackFrame(frame).Error, ErrInvalidFrameHash)
+}
+
 // TestPackFrameBasic verifies basic frame packing functionality
 func TestPackFrameBasic(t *testing.T) {
 	// Arrange
