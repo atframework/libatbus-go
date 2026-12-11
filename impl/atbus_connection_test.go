@@ -173,19 +173,75 @@ func TestDispatchWrittenBatchPreservesLoopBudgetAndWakeup(t *testing.T) {
 	handles := n.GetIoStreamChannel().GetEventHandleSet()
 	batch := handles.GetWrittenBatchCallback()
 	require.NotNil(t, batch)
-	batch(ioConn, []int{3, 6, 4}, 13)
+	batch(ioConn, []int{3, 6, 4, 2}, 15)
 	require.Len(t, wakeup, 1)
 	require.Len(t, n.ioStreamEvents, 1)
 	handles.GetCallback(types.IoStreamCallbackEventType_Written)(n.GetIoStreamChannel(), ioConn, 0, []byte("last"), false)
 
+	<-wakeup
 	n.dispatchIoStreamEvents()
 	require.Equal(t, uint64(2), conn.GetStatistic().PushSuccessTimes)
 	require.Equal(t, uint64(9), conn.GetStatistic().PushSuccessSize)
 	require.Len(t, n.ioStreamEvents, 1)
+	require.Len(t, wakeup, 1)
+
+	<-wakeup
 	n.dispatchIoStreamEvents()
 	require.Equal(t, uint64(4), conn.GetStatistic().PushSuccessTimes)
-	require.Equal(t, uint64(17), conn.GetStatistic().PushSuccessSize)
+	require.Equal(t, uint64(15), conn.GetStatistic().PushSuccessSize)
 	require.Empty(t, n.ioStreamWriteTail.sizes)
+	require.Len(t, n.ioStreamEvents, 1)
+	require.Len(t, wakeup, 1)
+
+	<-wakeup
+	n.dispatchIoStreamEvents()
+	require.Equal(t, uint64(5), conn.GetStatistic().PushSuccessTimes)
+	require.Equal(t, uint64(19), conn.GetStatistic().PushSuccessSize)
+	require.Empty(t, n.ioStreamEvents)
+	require.Empty(t, wakeup)
+}
+
+func TestResetDetachesIoStreamEventWakeup(t *testing.T) {
+	var conf types.NodeConfigure
+	types.SetDefaultNodeConfigure(&conf)
+	conf.LoopTimes = 2
+	var n Node
+	require.Zero(t, n.Init(0x3005, &conf))
+	t.Cleanup(func() { n.Reset() })
+	oldWakeup := make(chan struct{}, 1)
+	n.SetIoStreamEventWakeup(oldWakeup)
+	oldBatch := n.GetIoStreamChannel().GetEventHandleSet().GetWrittenBatchCallback()
+	ioConn := &connectionTestIoStreamConn{}
+	sizes := []int{3}
+	oldBatch(ioConn, sizes, 3)
+	require.Len(t, oldWakeup, 1)
+
+	<-oldWakeup
+	producerDone := make(chan struct{})
+	go func() {
+		defer close(producerDone)
+		for range 32 {
+			oldBatch(ioConn, sizes, 3)
+		}
+	}()
+	require.Zero(t, n.Reset())
+	close(oldWakeup)
+	<-producerDone
+	require.Zero(t, n.Init(0x3005, &conf))
+
+	batch := n.GetIoStreamChannel().GetEventHandleSet().GetWrittenBatchCallback()
+	require.NotPanics(t, func() { batch(ioConn, sizes, 3) })
+	require.Len(t, n.ioStreamEvents, 1)
+
+	wakeup := make(chan struct{}, 1)
+	n.SetIoStreamEventWakeup(wakeup)
+	// A callback retained by a stopped stream must never wake the new loop.
+	for range 32 {
+		oldBatch(ioConn, sizes, 3)
+	}
+	require.Empty(t, wakeup)
+	batch(ioConn, sizes, 3)
+	require.Len(t, wakeup, 1)
 }
 
 func TestOnIoStreamWrittenTracksFailedWriteStatistics(t *testing.T) {

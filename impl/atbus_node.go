@@ -83,7 +83,8 @@ type Node struct {
 	ioStreamChannel   types.IoStreamChannel
 	ioStreamEvents    chan nodeIoStreamEvent
 	ioStreamWriteTail nodeIoStreamEvent
-	ioStreamWakeup    atomic.Pointer[chan<- struct{}]
+	ioStreamWakeupMu  sync.RWMutex
+	ioStreamWakeup    chan<- struct{}
 
 	// 加密配置
 	cryptoKeyExchangeType protocol.ATBUS_CRYPTO_KEY_EXCHANGE_TYPE
@@ -363,12 +364,7 @@ func (n *Node) setupIoStreamCallbacks() {
 	enqueue := func(event nodeIoStreamEvent) {
 		select {
 		case events <- event:
-			if wakeup := n.ioStreamWakeup.Load(); wakeup != nil {
-				select {
-				case *wakeup <- struct{}{}:
-				default:
-				}
-			}
+			n.signalIoStreamEventWakeup(done)
 		case <-done:
 		}
 	}
@@ -406,14 +402,30 @@ func (n *Node) setupIoStreamCallbacks() {
 	)
 }
 
-// SetIoStreamEventWakeup supplies a buffered channel to wake a loop after an I/O event is queued.
-// The caller keeps the channel open until I/O has stopped. Passing nil detaches it.
+// SetIoStreamEventWakeup supplies a buffered channel to wake a loop when I/O events are pending.
+// The caller can close the channel after replacing it, detaching it with nil, or after Reset returns.
 func (n *Node) SetIoStreamEventWakeup(wakeup chan<- struct{}) {
-	if wakeup == nil {
-		n.ioStreamWakeup.Store(nil)
+	n.ioStreamWakeupMu.Lock()
+	n.ioStreamWakeup = wakeup
+	n.ioStreamWakeupMu.Unlock()
+}
+
+func (n *Node) signalIoStreamEventWakeup(done <-chan struct{}) {
+	n.ioStreamWakeupMu.RLock()
+	defer n.ioStreamWakeupMu.RUnlock()
+	if n.ioStreamWakeup == nil {
 		return
 	}
-	n.ioStreamWakeup.Store(&wakeup)
+	// Callbacks from a stopped stream may still reach this point after Init.
+	select {
+	case <-done:
+		return
+	default:
+	}
+	select {
+	case n.ioStreamWakeup <- struct{}{}:
+	default:
+	}
 }
 
 // dispatchIoStreamEvents keeps registration, routing and disconnect callbacks on the node loop.
@@ -444,6 +456,10 @@ func (n *Node) dispatchIoStreamEvents() int32 {
 			n.onIoStreamWritten(event.conn, event.result, event.size)
 		}
 		remaining--
+	}
+	// One wakeup can represent more events than this pass can dispatch.
+	if !n.CheckFlag(types.NodeFlag_Shutdown) && (len(n.ioStreamWriteTail.sizes) > 0 || len(n.ioStreamEvents) > 0) {
+		n.signalIoStreamEventWakeup(n.ioStreamChannel.GetContext().Done())
 	}
 	return int32(n.stat.DispatchTimes - before)
 }
@@ -789,6 +805,7 @@ func (n *Node) Reset() error_code.ErrorType {
 		n.ioStreamChannel.Close()
 		n.ioStreamChannel = nil
 	}
+	n.SetIoStreamEventWakeup(nil)
 	n.ioStreamEvents = nil
 	n.ioStreamWriteTail = nodeIoStreamEvent{}
 
