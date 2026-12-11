@@ -256,13 +256,13 @@ func sendMain(opts sendOptions) (*benchReport, error) {
 	peak, currentRSS := readProcMemory()
 	report.PeakRSSKB = int64(peak >> 10)
 	report.RSSKB = int64(currentRSS >> 10)
-	if compressedSize, ok := measureCompressionRatio(opts.compression, payload); ok {
+	if compressedSize, ok := measureCompressionRatio(opts.compression, payload, node.GetConfigure().CompressionLevel); ok {
 		original := len(payload) - seqSize
 		report.Compression = &compressionInfo{
 			PayloadSize:    original,
 			CompressedSize: compressedSize,
 			Ratio:          float64(compressedSize) / float64(original),
-			Level:          "balanced",
+			Level:          opts.level,
 		}
 	}
 	report.Runtime = readRuntimeInfo()

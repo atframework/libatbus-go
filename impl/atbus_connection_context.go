@@ -1187,16 +1187,7 @@ func (cs *CompressionSession) Compress(data []byte) ([]byte, error) {
 		copy(result, data)
 		return result, nil
 	default:
-		adapterAlg := compressionAlgorithmToAdapter(algorithm)
-		compressed, code := compression.Compress(adapterAlg, data, compression.LevelBalanced)
-		switch code {
-		case compression.ErrorCodeOk:
-			return compressed, nil
-		case compression.ErrorCodeNotSupport, compression.ErrorCodeDisabled:
-			return nil, fmt.Errorf("%w: %s", ErrCompressionNotSupported, compressionAlgorithmString(algorithm))
-		default:
-			return nil, fmt.Errorf("%w: %s", ErrCompressionFailed, compressionAlgorithmString(algorithm))
-		}
+		return compressMessageBody(algorithm, data, compression.LevelBalanced)
 	}
 }
 
@@ -1963,6 +1954,10 @@ func userPayloadSize(body *protocol.MessageBody, encodedSize int) int {
 // This matches the C++ connection_context::pack_message signature.
 // Message frame format: vint(header_length) + header + body
 func (cc *ConnectionContext) PackMessage(m *types.Message, protocolVersion int32, maxBodySize int) (*buffer.StaticBufferBlock, error_code.ErrorType) {
+	return cc.packMessage(m, protocolVersion, maxBodySize, compression.LevelBalanced, 0)
+}
+
+func (cc *ConnectionContext) packMessage(m *types.Message, protocolVersion int32, maxBodySize int, level compression.Level, headroom int) (*buffer.StaticBufferBlock, error_code.ErrorType) {
 	cc.mu.RLock()
 	if cc.closing {
 		cc.mu.RUnlock()
@@ -2012,14 +2007,14 @@ func (cc *ConnectionContext) PackMessage(m *types.Message, protocolVersion int32
 	// If no compression and no encryption, use simple packing
 	if compressionAlg == protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE_ATBUS_COMPRESSION_ALGORITHM_NONE &&
 		cryptoAlg == protocol.ATBUS_CRYPTO_ALGORITHM_TYPE_ATBUS_CRYPTO_ALGORITHM_NONE {
-		return cc.packMessageOrigin(m)
+		return cc.packMessageOrigin(m, headroom)
 	}
 
-	return cc.packMessageWith(m, compressionAlg, cryptoAlg)
+	return cc.packMessageWith(m, compressionAlg, cryptoAlg, level, headroom)
 }
 
 // packMessageOrigin packs a message without compression or encryption.
-func (cc *ConnectionContext) packMessageOrigin(m *types.Message) (*buffer.StaticBufferBlock, error_code.ErrorType) {
+func (cc *ConnectionContext) packMessageOrigin(m *types.Message, headroom int) (*buffer.StaticBufferBlock, error_code.ErrorType) {
 	head := m.GetHead()
 	body := m.GetBody()
 
@@ -2033,7 +2028,7 @@ func (cc *ConnectionContext) packMessageOrigin(m *types.Message) (*buffer.Static
 
 	// Total size: vint(head_len) + head + body
 	totalSize := headVintSize + headSize + bodySize
-	buf := buffer.AllocateTemporaryBufferBlock(totalSize)
+	buf := allocateMessageBuffer(totalSize, headroom)
 	if buf == nil {
 		return nil, error_code.EN_ATBUS_ERR_MALLOC
 	}
@@ -2047,7 +2042,7 @@ func (cc *ConnectionContext) packMessageOrigin(m *types.Message) (*buffer.Static
 
 	// The head and the body are marshaled straight into the block: marshaling them into
 	// their own buffers first would cost a copy of the body for every message.
-	marshal := proto.MarshalOptions{}
+	marshal := proto.MarshalOptions{UseCachedSize: true}
 	headBytes, err := marshal.MarshalAppend(data[headVintSize:headVintSize], head)
 	if err != nil {
 		return nil, error_code.EN_ATBUS_ERR_PACK
@@ -2068,17 +2063,20 @@ func (cc *ConnectionContext) packMessageOrigin(m *types.Message) (*buffer.Static
 }
 
 // packMessageWith packs a message with compression and/or encryption.
-func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE, cryptoAlg protocol.ATBUS_CRYPTO_ALGORITHM_TYPE) (*buffer.StaticBufferBlock, error_code.ErrorType) {
+func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE, cryptoAlg protocol.ATBUS_CRYPTO_ALGORITHM_TYPE, level compression.Level, headroom int) (*buffer.StaticBufferBlock, error_code.ErrorType) {
 	head := m.MutableHead()
 	body := m.GetBody()
 
 	bodySize := int(head.GetBodySize())
 
-	// Serialize body first
+	// AEAD without compression can encrypt in place after marshaling into the output block.
+	marshalBodyIntoBlock := compressionAlg == protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE_ATBUS_COMPRESSION_ALGORITHM_NONE &&
+		cryptoAlgorithmIsAEAD(cryptoAlg) && bodySize > 0
+
 	var originBodyBytes []byte
-	if body != nil && bodySize > 0 {
+	if body != nil && bodySize > 0 && !marshalBodyIntoBlock {
 		var err error
-		originBodyBytes, err = proto.Marshal(body)
+		originBodyBytes, err = proto.MarshalOptions{UseCachedSize: true}.MarshalAppend(make([]byte, 0, bodySize), body)
 		if err != nil {
 			return nil, error_code.EN_ATBUS_ERR_PACK
 		}
@@ -2093,7 +2091,7 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 			return nil, error_code.EN_ATBUS_ERR_COMPRESSION_ALGORITHM_NOT_SUPPORT
 		}
 
-		compressed, err := cc.compression.Compress(originBodyBytes)
+		compressed, err := compressMessageBody(compressionAlg, originBodyBytes, level)
 		if err != nil {
 			if errors.Is(err, ErrCompressionNotSupported) {
 				return nil, error_code.EN_ATBUS_ERR_COMPRESSION_ALGORITHM_NOT_SUPPORT
@@ -2171,11 +2169,14 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 	// Total size: vint(head_len) + head + encrypted_body. The tag of an AEAD cipher is
 	// appended by the seal below.
 	wireBodySize := len(processedBody)
+	if marshalBodyIntoBlock {
+		wireBodySize = bodySize
+	}
 	if sealIntoBlock {
 		wireBodySize += cryptoAlgorithmTagSize(cryptoAlg)
 	}
 	totalSize := headVintSize + headSize + wireBodySize
-	buf := buffer.AllocateTemporaryBufferBlock(totalSize)
+	buf := allocateMessageBuffer(totalSize, headroom)
 	if buf == nil {
 		return nil, error_code.EN_ATBUS_ERR_MALLOC
 	}
@@ -2189,7 +2190,7 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 	}
 
 	// Write head
-	headBytes, err := proto.MarshalOptions{}.MarshalAppend(data[headVintSize:headVintSize], head)
+	headBytes, err := proto.MarshalOptions{UseCachedSize: true}.MarshalAppend(data[headVintSize:headVintSize], head)
 	if err != nil {
 		return nil, error_code.EN_ATBUS_ERR_PACK
 	}
@@ -2197,8 +2198,12 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 
 	// Write processed body
 	if sealIntoBlock {
-		// The ciphertext and its tag land right behind the head, without a pass through a
-		// temporary buffer.
+		if marshalBodyIntoBlock {
+			processedBody, err = proto.MarshalOptions{UseCachedSize: true}.MarshalAppend(data[pos:pos], body)
+			if err != nil {
+				return nil, error_code.EN_ATBUS_ERR_PACK
+			}
+		}
 		sealed, err := cc.writeCrypto.EncryptWithIVAndAADAppend(data[pos:pos], processedBody, head.Crypto.Iv, head.Crypto.Aad)
 		if err != nil {
 			return nil, error_code.EN_ATBUS_ERR_CRYPTO_ENCRYPT
@@ -2211,6 +2216,13 @@ func (cc *ConnectionContext) packMessageWith(m *types.Message, compressionAlg pr
 
 	buf.SetUsed(pos)
 	return buf, error_code.EN_ATBUS_ERR_SUCCESS
+}
+
+func allocateMessageBuffer(size, headroom int) *buffer.StaticBufferBlock {
+	if headroom == 0 {
+		return buffer.AllocateTemporaryBufferBlock(size)
+	}
+	return buffer.AllocateBufferBlockWithHeadroom(size, headroom)
 }
 
 // UnpackMessage unpacks binary data into a Message.

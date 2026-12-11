@@ -338,6 +338,11 @@ func DispatchMessage(n types.Node, conn types.Connection, m *Message, status int
 	return fn(n, conn, m, status, errcode)
 }
 
+type bufferedMessageConnection interface {
+	PackMessageForSend(*types.Message, int32, int) (*buffer.StaticBufferBlock, error_code.ErrorType)
+	PushBuffer(*buffer.StaticBufferBlock) error_code.ErrorType
+}
+
 func SendMessage(n types.Node, conn types.Connection, m *types.Message) error_code.ErrorType {
 	if lu.IsNil(n) || lu.IsNil(conn) || lu.IsNil(m) {
 		return error_code.EN_ATBUS_ERR_PARAMS
@@ -345,7 +350,15 @@ func SendMessage(n types.Node, conn types.Connection, m *types.Message) error_co
 
 	head := m.MutableHead()
 
-	buf, errCode := PackMessage(conn.GetConnectionContext(), m, n.GetProtocolVersion(), int(n.GetConfigure().MessageSize))
+	version, maxBodySize := n.GetProtocolVersion(), int(n.GetConfigure().MessageSize)
+	buffered, ok := conn.(bufferedMessageConnection)
+	var buf *buffer.StaticBufferBlock
+	var errCode error_code.ErrorType
+	if ok {
+		buf, errCode = buffered.PackMessageForSend(m, version, maxBodySize)
+	} else {
+		buf, errCode = PackMessage(conn.GetConnectionContext(), m, version, maxBodySize)
+	}
 	if errCode != error_code.EN_ATBUS_ERR_SUCCESS {
 		n.LogDebug(getConnectionBinding(conn), conn, m, "package message failed")
 		n.LogError(getConnectionBinding(conn), conn, 0, errCode, "package message failed")
@@ -367,6 +380,9 @@ func SendMessage(n types.Node, conn types.Connection, m *types.Message) error_co
 		))
 	}
 
+	if ok {
+		return buffered.PushBuffer(buf)
+	}
 	return conn.Push(buf.UsedSpan())
 }
 

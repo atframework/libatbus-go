@@ -195,6 +195,16 @@ func (c *IoStreamChannel) Connect(addr string) (types.IoStreamConnection, error_
 // Send sends data to the specified connection.
 // The data will be automatically framed with hash and length prefix.
 func (c *IoStreamChannel) Send(conn types.IoStreamConnection, data []byte) error_code.ErrorType {
+	return c.send(conn, data, nil)
+}
+
+// SendBuffer transfers the block to the write queue on success.
+// After a successful send, the write queue owns the block.
+func (c *IoStreamChannel) SendBuffer(conn types.IoStreamConnection, block *buffer.StaticBufferBlock) error_code.ErrorType {
+	return c.send(conn, block.UsedSpan(), block)
+}
+
+func (c *IoStreamChannel) send(conn types.IoStreamConnection, data []byte, block *buffer.StaticBufferBlock) error_code.ErrorType {
 	if c.closed.Load() {
 		return error_code.EN_ATBUS_ERR_CHANNEL_CLOSING
 	}
@@ -217,12 +227,15 @@ func (c *IoStreamChannel) Send(conn types.IoStreamConnection, data []byte) error
 		return error_code.EN_ATBUS_ERR_INVALID_SIZE
 	}
 
-	// Pack the frame
 	frameSize := PackFrameSize(uint64(len(data)))
-	frame := make([]byte, frameSize)
-	written := PackFrame(data, frame)
-	if written != frameSize {
-		return error_code.EN_ATBUS_ERR_MALLOC
+	headerSize := frameSize - len(data)
+	frame := block.UsedSpanWithPrefix(headerSize)
+	if frame != nil {
+		packFrameHeader(data, frame[:headerSize])
+	} else {
+		frame = make([]byte, frameSize)
+		packFrameHeader(data, frame[:headerSize])
+		copy(frame[headerSize:], data)
 	}
 
 	if c.closed.Load() {

@@ -62,7 +62,7 @@ func TestMeasureCompressionRatioTracksCxxReport(t *testing.T) {
 	for _, algorithm := range []string{"lz4", "zstd"} {
 		for _, size := range pairSizes {
 			payload := buildPayload(size)
-			compressed, ok := measureCompressionRatio(algorithm, payload)
+			compressed, ok := measureCompressionRatio(algorithm, payload, compressionLevels["balanced"])
 			require.True(t, ok)
 			ratio := float64(compressed) / float64(len(payload)-seqSize)
 			t.Logf("%s %d bytes: %.3f (C++ %.3f)", algorithm, size, ratio, cxx[algorithm][size])
@@ -71,6 +71,6 @@ func TestMeasureCompressionRatioTracksCxxReport(t *testing.T) {
 			assert.InDelta(t, cxx[algorithm][size], ratio, 0.06, "%s at %d bytes", algorithm, size)
 		}
 	}
-	_, ok := measureCompressionRatio("none", buildPayload(1024))
+	_, ok := measureCompressionRatio("none", buildPayload(1024), compressionLevels["balanced"])
 	assert.False(t, ok, "nothing to measure without compression")
 }

@@ -5,7 +5,8 @@ package libatbus_channel_iostream
 import (
 	"encoding/binary"
 	"errors"
-	"math/bits"
+
+	"github.com/zeebo/xxh3"
 
 	buffer "github.com/atframework/libatbus-go/buffer"
 	error_code "github.com/atframework/libatbus-go/error_code"
@@ -16,12 +17,12 @@ import (
 // | Hash (4 bytes) | Length (varint)| Payload        |
 // +----------------+----------------+----------------+
 //
-// - Hash: 32-bit murmur3 hash of payload (little-endian), seed = 0
+// - Hash: Low 32 bits of XXH3-64 over the payload (little-endian).
 // - Length: Variable-length encoded integer (libatbus custom vint, NOT protobuf varint)
 // - Payload: The actual message data
 
 const (
-	// HashSize is the size of the hash field in bytes (murmur3_x86_32)
+	// HashSize is the size of the frame hash field in bytes.
 	HashSize = 4
 	// MaxVintSize is the maximum size of a varint encoded value (for uint64)
 	MaxVintSize = 10
@@ -40,27 +41,9 @@ var (
 	ErrIncompleteFrame = errors.New("incomplete frame data")
 )
 
-// CalculateHash calculates the murmur3_x86_32 hash of the payload with seed 0.
-// This matches the C++ implementation: atfw::util::hash::murmur_hash3_x86_32(buf, len, 0)
+// CalculateHash returns the low 32 bits of the unseeded XXH3-64 checksum.
 func CalculateHash(payload []byte) uint32 {
-	const c1, c2 uint32 = 0xcc9e2d51, 0x1b873593
-	length := uint32(len(payload))
-	var h uint32
-	for len(payload) >= 4 {
-		k := binary.LittleEndian.Uint32(payload)
-		h ^= bits.RotateLeft32(k*c1, 15) * c2
-		h = bits.RotateLeft32(h, 13)*5 + 0xe6546b64
-		payload = payload[4:]
-	}
-	var tail uint32
-	for i, b := range payload {
-		tail |= uint32(b) << (8 * i)
-	}
-	h ^= bits.RotateLeft32(tail*c1, 15) * c2
-	h ^= length
-	h = (h ^ (h >> 16)) * 0x85ebca6b
-	h = (h ^ (h >> 13)) * 0xc2b2ae35
-	return h ^ (h >> 16)
+	return uint32(xxh3.Hash(payload))
 }
 
 // PackFrameSize returns the total size needed to pack a frame with the given payload size.
@@ -72,32 +55,26 @@ func PackFrameSize(payloadSize uint64) int {
 // Returns the number of bytes written, or 0 if buffer is too small.
 //
 // The frame format is:
-//   - 4 bytes: murmur3_x86_32 hash of payload (little-endian)
+//   - 4 bytes: low 32 bits of XXH3-64 over the payload (little-endian)
 //   - varint: payload length (libatbus custom vint format)
 //   - payload: the actual data
 func PackFrame(payload []byte, frame []byte) int {
-	payloadLen := uint64(len(payload))
-	vintSize := buffer.VintEncodedSize(payloadLen)
-	totalSize := HashSize + vintSize + len(payload)
+	totalSize := PackFrameSize(uint64(len(payload)))
 
 	if len(frame) < totalSize {
 		return 0
 	}
 
-	// Write hash (little-endian, matching C++ memcpy behavior)
-	hash := CalculateHash(payload)
-	binary.LittleEndian.PutUint32(frame[0:HashSize], hash)
-
-	// Write varint length
-	vintWritten := buffer.WriteVint(payloadLen, frame[HashSize:HashSize+vintSize])
-	if vintWritten != vintSize {
-		return 0
-	}
-
-	// Write payload
-	copy(frame[HashSize+vintSize:], payload)
+	headerSize := totalSize - len(payload)
+	packFrameHeader(payload, frame[:headerSize])
+	copy(frame[headerSize:], payload)
 
 	return totalSize
+}
+
+func packFrameHeader(payload, header []byte) {
+	binary.LittleEndian.PutUint32(header[:HashSize], CalculateHash(payload))
+	buffer.WriteVint(uint64(len(payload)), header[HashSize:])
 }
 
 // UnpackFrameResult contains the result of unpacking a frame.

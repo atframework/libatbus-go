@@ -164,7 +164,7 @@ func addRoleFlags(fs *flag.FlagSet, quiet *bool, cpu *string, parentPID *int, cp
 func addNodeFlags(fs *flag.FlagSet, opts *nodeOptions) {
 	fs.StringVar(&opts.crypto, "crypto", "none", "none or a cipher: aes-128-gcm, aes-192-gcm, aes-256-gcm, chacha20, chacha20-poly1305-ietf, ...")
 	fs.StringVar(&opts.compression, "compression", "none", "none, lz4, zstd, snappy or zlib")
-	fs.StringVar(&opts.level, "level", "balanced", "compression level; stored in the node configuration, the data path always compresses with the balanced level")
+	fs.StringVar(&opts.level, "level", "balanced", "compression level for outgoing messages")
 	fs.Uint64Var(&opts.sendBuffer, "send-buffer", 0, "send buffer limit in bytes, 0 keeps the default of 8MB")
 	fs.IntVar(&opts.backlog, "backlog", 0, "limit for connections that have not finished their handshake, 0 keeps the default")
 	fs.BoolVar(&opts.verbose, "verbose", false, "libatbus-go debug log to stderr")

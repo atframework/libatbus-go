@@ -7,33 +7,34 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestCalculateHashEmptyPayload verifies that hash calculation works for empty payloads
-func TestCalculateHashEmptyPayload(t *testing.T) {
-	// Arrange
-	payload := []byte{}
+func TestCalculateHashXXH3Vectors(t *testing.T) {
+	data := make([]byte, 307201)
+	payload := data[1:]
+	for i := range payload {
+		payload[i] = byte(i*29+7) ^ byte(i>>8)
+	}
 
-	// Act
-	hash := CalculateHash(payload)
-
-	// Assert - murmur3 hash of empty input with seed 0 is 0
-	// This is expected behavior matching the C++ implementation
-	assert.Equal(t, uint32(0), hash, "hash of empty payload should be 0")
-}
-
-// TestCalculateHashNonEmptyPayload verifies that hash calculation produces consistent results
-func TestCalculateHashNonEmptyPayload(t *testing.T) {
-	for input, want := range map[string]uint32{
-		"foo": 0xf6a5c420, "abcd": 0x43ed676a, "hello": 0x248bfa47, "foobar": 0xa4c4d4bd,
+	// Low 32 bits of XXH3_64bits from xxHash v0.8.3.
+	for _, test := range []struct {
+		size int
+		want uint32
+	}{
+		{0, 0x38d394c2},
+		{1, 0xd0f4811f},
+		{3, 0x7a041375},
+		{240, 0xc5ad5b4a},
+		{241, 0xfee0ef82},
+		{1024, 0xe18ecaf8},
+		{307200, 0xd24b1dc9},
 	} {
-		data := append([]byte{0}, input...)
-		assert.Equal(t, want, CalculateHash(data[1:]), "input %q", input)
+		assert.Equal(t, test.want, CalculateHash(payload[:test.size]), "%d bytes", test.size)
 	}
 }
 
 // TestPackFrameBasic verifies basic frame packing functionality
 func TestPackFrameBasic(t *testing.T) {
 	// Arrange
-	payload := []byte("test payload data")
+	payload := []byte{0x07, 0x24, 0x41}
 	frameSize := PackFrameSize(uint64(len(payload)))
 	frame := make([]byte, frameSize)
 
@@ -44,8 +45,7 @@ func TestPackFrameBasic(t *testing.T) {
 	assert.Equal(t, frameSize, written, "should write correct number of bytes")
 	assert.Greater(t, written, len(payload), "frame should be larger than payload due to header")
 
-	// Verify frame starts with 4 bytes hash
-	assert.GreaterOrEqual(t, written, HashSize, "frame should have at least hash size")
+	assert.Equal(t, []byte{0x75, 0x13, 0x04, 0x7a, 0x03, 0x07, 0x24, 0x41}, frame)
 }
 
 // TestPackFrameSizeCalculation verifies PackFrameSize returns correct size

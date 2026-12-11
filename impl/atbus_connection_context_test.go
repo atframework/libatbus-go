@@ -1359,6 +1359,41 @@ func TestConnectionContextPackUnpackMessageWithCompression(t *testing.T) {
 	assert.NotNil(t, unpacked.GetHead().GetCompression())
 }
 
+func TestConnectionPackMessageForSendUsesReloadedCompressionLevel(t *testing.T) {
+	algorithm := protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE_ATBUS_COMPRESSION_ALGORITHM_ZLIB
+	conn := &Connection{owner: &Node{}, connectionContext: NewConnectionContext(0)}
+	ctx := conn.connectionContext
+	require.NoError(t, ctx.compression.SetAlgorithm(algorithm))
+
+	tests := []struct {
+		level protocol.ATBUS_COMPRESSION_LEVEL
+		flag  byte
+	}{
+		{protocol.ATBUS_COMPRESSION_LEVEL_ATBUS_COMPRESSION_LEVEL_FAST, 0},
+		{protocol.ATBUS_COMPRESSION_LEVEL_ATBUS_COMPRESSION_LEVEL_MAX_RATIO, 3},
+		{protocol.ATBUS_COMPRESSION_LEVEL_ATBUS_COMPRESSION_LEVEL_DEFAULT, 2},
+		{protocol.ATBUS_COMPRESSION_LEVEL_ATBUS_COMPRESSION_LEVEL_FAST, 0},
+	}
+	for i, test := range tests {
+		require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, conn.owner.ReloadCompression(
+			[]protocol.ATBUS_COMPRESSION_ALGORITHM_TYPE{algorithm}, test.level))
+		content := bytes.Repeat([]byte{byte(i), 'a', 'b', 'c'}, 4096)
+		msg := types.NewMessage()
+		msg.MutableBody().MutableDataTransformReq().Content = content
+		packed, code := conn.PackMessageForSend(msg, 5, len(content))
+		require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, code)
+
+		head, compressed := parsePackedMessage(t, packed.UsedSpan())
+		require.Equal(t, algorithm, head.GetCompression().GetType())
+		require.GreaterOrEqual(t, len(compressed), 2)
+		assert.Equal(t, test.flag, compressed[1]>>6, "zlib FLEVEL")
+
+		decoded := types.NewMessage()
+		require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, ctx.UnpackMessage(decoded, packed.UsedSpan(), len(content)))
+		assert.Equal(t, content, decoded.GetBody().GetDataTransformReq().GetContent())
+	}
+}
+
 func TestConnectionContextPackUnpackMessageWithCryptoAndCompression(t *testing.T) {
 	// Test: Verify pack/unpack with both encryption and compression
 	// Arrange

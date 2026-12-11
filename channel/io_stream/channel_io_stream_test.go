@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	buffer "github.com/atframework/libatbus-go/buffer"
 	channel_utility "github.com/atframework/libatbus-go/channel/utility"
 	error_code "github.com/atframework/libatbus-go/error_code"
 	types "github.com/atframework/libatbus-go/types"
@@ -1142,6 +1143,35 @@ func TestIoStreamRejectsLateTransport(t *testing.T) {
 	require.ErrorIs(t, err, io.EOF)
 }
 
+func TestIoStreamSendBufferReusesPayloadStorage(t *testing.T) {
+	channel := NewIoStreamChannel(context.Background(), nil)
+	defer func() { assert.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, channel.Close()) }()
+	local, peer := net.Pipe()
+	defer func() { assert.NoError(t, peer.Close()) }()
+	conn := channel.createConnection(local, nil, IoStreamConnectionFlagAccept)
+	require.NotNil(t, conn)
+
+	for _, size := range []int{127, 128, 16383, 16384} {
+		block := buffer.AllocateBufferBlockWithHeadroom(size, MaxFrameHeaderSize)
+		payload := bytes.Repeat([]byte("x"), size)
+		copy(block.Data(), payload)
+
+		require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, channel.SendBuffer(conn, block))
+
+		result := UnpackFrame(<-conn.writeQueue)
+		require.NoError(t, result.Error)
+		assert.Equal(t, payload, result.Payload)
+		assert.Same(t, &block.Data()[0], &result.Payload[0])
+	}
+
+	raw := []byte("caller-owned")
+	require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, channel.Send(conn, raw))
+	raw[0] = 'X'
+	result := UnpackFrame(<-conn.writeQueue)
+	require.NoError(t, result.Error)
+	assert.Equal(t, []byte("caller-owned"), result.Payload)
+}
+
 func TestIoStreamCloseDuringListen(t *testing.T) {
 	c := NewIoStreamChannel(context.Background(), nil)
 	endpoint := fmt.Sprintf("127.0.0.1:%d", getFreePort(t))
@@ -1654,10 +1684,10 @@ func TestFrameProtocolInterop(t *testing.T) {
 	assert.Equal(t, frameSize, written)
 
 	// Verify frame structure:
-	// 1. First 4 bytes: murmur3 hash (little-endian)
+	// 1. First 4 bytes: low 32 bits of XXH3-64 (little-endian).
 	hash := CalculateHash(payload)
 	assert.Equal(t, hash, uint32(frame[0])|uint32(frame[1])<<8|uint32(frame[2])<<16|uint32(frame[3])<<24,
-		"first 4 bytes should be murmur3 hash in little-endian")
+		"first 4 bytes should be the XXH3 checksum in little-endian")
 
 	// 2. After hash: varint-encoded length
 	// 3. After length: payload

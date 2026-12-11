@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	compression "github.com/atframework/atframe-utils-go/algorithm/compression"
+	protocol "github.com/atframework/libatbus-go/protocol"
 )
 
 // seqSize is the number of leading payload bytes that carry the per-message sequence number.
@@ -55,16 +56,18 @@ func buildPayload(payloadSize int) []byte {
 	return payload
 }
 
-// measureCompressionRatio compresses the payload body (everything after the sequence number)
-// the way the libatbus-go data path does, and returns the compressed size. The stack calls
-// compression.Compress with LevelBalanced regardless of NodeConfigure.CompressionLevel, so the
-// ratio is measured with that level. It returns false when nothing is to be compressed.
-func measureCompressionRatio(algorithm string, payload []byte) (int, bool) {
+// measureCompressionRatio estimates the ratio from the benchmark payload alone,
+// excluding the sequence number and protobuf envelope.
+func measureCompressionRatio(algorithm string, payload []byte, level protocol.ATBUS_COMPRESSION_LEVEL) (int, bool) {
 	adapter, ok := compressionAdapterByName(algorithm)
 	if !ok {
 		return 0, false
 	}
-	compressed, code := compression.Compress(adapter, payload[seqSize:], compression.LevelBalanced)
+	mappedLevel := compression.Level(level)
+	if mappedLevel == compression.LevelDefault {
+		mappedLevel = compression.LevelBalanced
+	}
+	compressed, code := compression.Compress(adapter, payload[seqSize:], mappedLevel)
 	if code != compression.ErrorCodeOk {
 		return 0, false
 	}

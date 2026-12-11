@@ -2,6 +2,8 @@
 // This file implements StaticBufferBlock, a Go port of C++ static_buffer_block.
 package libatbus_buffer
 
+import "math"
+
 // StaticBufferBlock is a buffer block designed for temporary buffer allocation.
 // It tracks the total allocated size and the used portion.
 //
@@ -10,6 +12,9 @@ package libatbus_buffer
 type StaticBufferBlock struct {
 	// The underlying buffer data
 	data []byte
+
+	// Space before the data for headers added by the transport.
+	headroom int
 
 	// Total allocated size of the buffer
 	size int
@@ -73,7 +78,7 @@ func (s *StaticBufferBlock) Data() []byte {
 	if s == nil {
 		return nil
 	}
-	return s.data
+	return s.data[s.headroom:]
 }
 
 // Size returns the total allocated size of the buffer.
@@ -111,7 +116,7 @@ func (s *StaticBufferBlock) MaxSpan() []byte {
 	if s == nil {
 		return nil
 	}
-	return s.data[:s.size]
+	return s.Data()
 }
 
 // UsedSpan returns a slice of only the used portion of the buffer.
@@ -119,7 +124,16 @@ func (s *StaticBufferBlock) UsedSpan() []byte {
 	if s == nil || s.used == 0 {
 		return nil
 	}
-	return s.data[:s.used]
+	return s.data[s.headroom : s.headroom+s.used]
+}
+
+// UsedSpanWithPrefix returns the used data and the requested number of reserved bytes before it.
+// It returns nil if the block does not have enough headroom.
+func (s *StaticBufferBlock) UsedSpanWithPrefix(prefixSize int) []byte {
+	if s == nil || prefixSize < 0 || prefixSize > s.headroom {
+		return nil
+	}
+	return s.data[s.headroom-prefixSize : s.headroom+s.used]
 }
 
 // IsEmpty returns true if no bytes are used.
@@ -148,7 +162,7 @@ func (s *StaticBufferBlock) Write(data []byte) int {
 	if n > available {
 		n = available
 	}
-	copy(s.data[s.used:], data[:n])
+	copy(s.Data()[s.used:], data[:n])
 	s.used += n
 	return n
 }
@@ -164,7 +178,7 @@ func (s *StaticBufferBlock) WriteAt(offset int, data []byte) int {
 	if n > available {
 		n = available
 	}
-	copy(s.data[offset:], data[:n])
+	copy(s.Data()[offset:], data[:n])
 	return n
 }
 
@@ -239,5 +253,18 @@ func AllocateTemporaryBufferBlock(originSize int) *StaticBufferBlock {
 		data: make([]byte, realSize),
 		size: realSize,
 		used: originSize,
+	}
+}
+
+// AllocateBufferBlockWithHeadroom reserves space before the used data for a transport header.
+func AllocateBufferBlockWithHeadroom(size, headroom int) *StaticBufferBlock {
+	if size <= 0 || headroom < 0 || headroom > math.MaxInt-size {
+		return nil
+	}
+	return &StaticBufferBlock{
+		data:     make([]byte, headroom+size),
+		headroom: headroom,
+		size:     size,
+		used:     size,
 	}
 }

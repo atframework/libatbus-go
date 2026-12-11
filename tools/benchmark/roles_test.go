@@ -155,7 +155,7 @@ func TestRolesRateASteadyState(t *testing.T) {
 func measureRatio(t *testing.T, algorithm string, size int) float64 {
 	t.Helper()
 	payload := buildPayload(size)
-	compressed, ok := measureCompressionRatio(algorithm, payload)
+	compressed, ok := measureCompressionRatio(algorithm, payload, compressionLevels["balanced"])
 	require.True(t, ok)
 	return float64(compressed) / float64(len(payload)-seqSize)
 }

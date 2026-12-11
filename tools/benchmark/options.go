@@ -59,7 +59,7 @@ var compressionLevels = map[string]protocol.ATBUS_COMPRESSION_LEVEL{
 type nodeOptions struct {
 	crypto      string // none or a cipher name such as aes-128-gcm
 	compression string // none or an algorithm name such as lz4
-	level       string // compression level; stored in the configuration, see buildNodeConfigure
+	level       string // compression level used by the sender
 	sendBuffer  uint64 // send buffer limit in bytes, 0 keeps the default of 8 MB
 	backlog     int    // limit for connections that have not finished their handshake, 0 keeps the default
 	verbose     bool   // libatbus-go debug log to stderr
@@ -75,9 +75,6 @@ func (o nodeOptions) effectiveSendBufferBytes() uint64 {
 
 // buildNodeConfigure turns the algorithm names into a node configuration. A cipher is combined
 // with an X25519 key exchange and offered as the only allowed algorithm, as the C++ tools do.
-//
-// The compression level is only stored: the data path of libatbus-go compresses with
-// compression.LevelBalanced whatever NodeConfigure.CompressionLevel says.
 func buildNodeConfigure(o nodeOptions) (*types.NodeConfigure, error) {
 	if !containsName(cryptoNames, o.crypto) {
 		return nil, fmt.Errorf("unsupported crypto %q (want one of %s)", o.crypto, strings.Join(cryptoNames, ", "))

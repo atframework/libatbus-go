@@ -6,6 +6,9 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/atframework/atframe-utils-go/algorithm/compression"
+
+	buffer "github.com/atframework/libatbus-go/buffer"
 	io_stream "github.com/atframework/libatbus-go/channel/io_stream"
 	channel_utility "github.com/atframework/libatbus-go/channel/utility"
 	error_code "github.com/atframework/libatbus-go/error_code"
@@ -338,6 +341,24 @@ func (c *Connection) Disconnect() types.ErrorType {
 }
 
 func (c *Connection) Push(data []byte) types.ErrorType {
+	return c.push(data, nil)
+}
+
+// PackMessageForSend reserves space for the stream frame header in the message buffer.
+func (c *Connection) PackMessageForSend(message *types.Message, version int32, maxBodySize int) (*buffer.StaticBufferBlock, types.ErrorType) {
+	if c == nil || c.connectionContext == nil || c.owner == nil {
+		return nil, error_code.EN_ATBUS_ERR_PARAMS
+	}
+	level := compression.Level(c.owner.GetConfigure().CompressionLevel)
+	return c.connectionContext.packMessage(message, version, maxBodySize, level, io_stream.MaxFrameHeaderSize)
+}
+
+// PushBuffer transfers ownership of a packed message buffer to the stream on success.
+func (c *Connection) PushBuffer(block *buffer.StaticBufferBlock) types.ErrorType {
+	return c.push(block.UsedSpan(), block)
+}
+
+func (c *Connection) push(data []byte, block *buffer.StaticBufferBlock) types.ErrorType {
 	if c == nil || c.owner == nil {
 		return error_code.EN_ATBUS_ERR_PARAMS
 	}
@@ -365,7 +386,12 @@ func (c *Connection) Push(data []byte) types.ErrorType {
 		return error_code.EN_ATBUS_ERR_CHANNEL_NOT_SUPPORT
 	}
 
-	ret := channel.Send(c.ioStreamConnection, data)
+	var ret types.ErrorType
+	if block != nil {
+		ret = channel.SendBuffer(c.ioStreamConnection, block)
+	} else {
+		ret = channel.Send(c.ioStreamConnection, data)
+	}
 	if ret != error_code.EN_ATBUS_ERR_SUCCESS {
 		c.statistic.PushFailedTimes++
 		c.statistic.PushFailedSize += payloadSize
