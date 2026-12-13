@@ -2234,6 +2234,14 @@ func allocateMessageBuffer(size, headroom int) *buffer.StaticBufferBlock {
 // This matches the C++ connection_context::unpack_message signature.
 // Message frame format: vint(header_length) + header + body
 func (cc *ConnectionContext) UnpackMessage(m *types.Message, input []byte, maxBodySize int) error_code.ErrorType {
+	return cc.unpackMessage(m, input, maxBodySize, false)
+}
+
+// unpackMessage decodes like UnpackMessage. With alias set, the content of a data-transform
+// body refers to the buffer the body was decoded from, or to the decrypted or decompressed
+// body, instead of being copied out of it. The caller then has to keep that buffer unchanged
+// and in place while the message is used.
+func (cc *ConnectionContext) unpackMessage(m *types.Message, input []byte, maxBodySize int, alias bool) error_code.ErrorType {
 	cc.mu.RLock()
 	if cc.closing {
 		cc.mu.RUnlock()
@@ -2266,12 +2274,17 @@ func (cc *ConnectionContext) UnpackMessage(m *types.Message, input []byte, maxBo
 
 	// Parse head
 	head := m.MutableHead()
-	if err := proto.Unmarshal(input[headVintSize:headVintSize+int(headSize)], head); err != nil {
-		return error_code.EN_ATBUS_ERR_UNPACK
+	headBytes := input[headVintSize : headVintSize+int(headSize)]
+	if !decodeMessageHead(head, headBytes) {
+		if err := proto.Unmarshal(headBytes, head); err != nil {
+			return error_code.EN_ATBUS_ERR_UNPACK
+		}
 	}
 
 	bodySize := head.GetBodySize()
 	if bodySize == 0 {
+		// An empty body also replaces the previous message when m is reused.
+		m.MutableBody().Reset()
 		return error_code.EN_ATBUS_ERR_SUCCESS
 	}
 
@@ -2357,8 +2370,10 @@ func (cc *ConnectionContext) UnpackMessage(m *types.Message, input []byte, maxBo
 	}
 
 	body := m.MutableBody()
-	if err := proto.Unmarshal(nextBlock[:bodySize], body); err != nil {
-		return error_code.EN_ATBUS_ERR_UNPACK
+	if !decodeForwardData(body, nextBlock[:bodySize], alias) {
+		if err := proto.Unmarshal(nextBlock[:bodySize], body); err != nil {
+			return error_code.EN_ATBUS_ERR_UNPACK
+		}
 	}
 
 	return error_code.EN_ATBUS_ERR_SUCCESS

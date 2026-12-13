@@ -559,8 +559,10 @@ func (n *Node) onIoStreamReceived(ioConn types.IoStreamConnection, status int32,
 	conn.statistic.PullStartTimes++
 	conn.statistic.PullStartSize += uint64(len(payload))
 
+	// The event keeps the payload until this message is dropped (see setupIoStreamCallbacks),
+	// so the content of a data body can refer to it instead of being copied out of it.
 	msg := types.NewMessage()
-	errCode := conn.GetConnectionContext().UnpackMessage(msg, payload, int(n.GetConfigure().MessageSize))
+	errCode := conn.connectionContext.unpackMessage(msg, payload, int(n.GetConfigure().MessageSize), true)
 	if errCode == error_code.EN_ATBUS_ERR_SUCCESS {
 		msg.SetTrusted(conn.CheckFlag(types.ConnectionFlag_Trusted))
 	}
