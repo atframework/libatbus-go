@@ -66,6 +66,9 @@ type recvState struct {
 	// the connections so that the report can list them after they closed.
 	connStats       map[types.Connection]*connStat
 	connectionsSeen int
+	// Before the first message the sampler has no stream to time. The node loop
+	// arms this deadline only when the last connection of an empty round closes.
+	emptyRoundDeadline time.Time
 	// tailAt is when the first connection closed after messages had arrived; see markTailSamples.
 	tailAt  atomic.Int64
 	idleSec float64
@@ -116,6 +119,7 @@ func (st *recvState) onMessage(_ types.Node, _ types.Endpoint, conn types.Connec
 }
 
 func (st *recvState) onNewConnection(_ types.Node, conn types.Connection) error_code.ErrorType {
+	st.emptyRoundDeadline = time.Time{}
 	st.connectionsSeen++
 	st.live[conn] = struct{}{}
 	if st.opts.perConn {
@@ -126,14 +130,19 @@ func (st *recvState) onNewConnection(_ types.Node, conn types.Connection) error_
 
 func (st *recvState) onCloseConnection(_ types.Node, _ types.Endpoint, conn types.Connection) error_code.ErrorType {
 	delete(st.live, conn)
-	if st.msgs.Load() > 0 {
+	received := st.msgs.Load() > 0
+	if received {
 		// From here on the receiver only drains what the senders left behind.
 		st.tailAt.CompareAndSwap(0, time.Now().UnixNano())
 	}
 	// The ctrl/data pair means atbus opens and closes several connections; the run only ends
 	// when every connection is gone, unless the receiver waits for more senders.
-	if len(st.live) == 0 && st.connectionsSeen > 0 && !st.opts.stayOpen {
-		st.done.Store(true)
+	if len(st.live) == 0 && st.connectionsSeen > 0 {
+		if !st.opts.stayOpen {
+			st.done.Store(true)
+		} else if !received {
+			st.emptyRoundDeadline = time.Now().Add(st.opts.idleExit)
+		}
 	}
 	return error_code.EN_ATBUS_ERR_SUCCESS
 }
@@ -224,8 +233,8 @@ func runRecvCommand(args []string) int {
 
 // recvMain runs the receiver until the run ends and returns its report.
 //
-// The run ends when every connection is gone, when the stream has been idle for idleExit
-// seconds, after maxRuntime, or when a signal, the parent or opts.stop asks for it.
+// The run ends on the last disconnect unless stayOpen is set, on idle timeout,
+// after maxRuntime, or when a signal, the parent or opts.stop asks for it.
 func recvMain(opts recvOptions) (*benchReport, error) {
 	stop := opts.stop
 	if stop == nil {
@@ -303,8 +312,15 @@ func recvMain(opts recvOptions) (*benchReport, error) {
 		if opts.maxRuntime > 0 && time.Since(start) > opts.maxRuntime {
 			break
 		}
+		wait := eventWaitTimeout
+		if !st.emptyRoundDeadline.IsZero() {
+			wait = min(wait, time.Until(st.emptyRoundDeadline))
+			if wait <= 0 {
+				break
+			}
+		}
 		// Sleep until the I/O goroutines queued something, then drain the queue.
-		st.signal.wait(eventWaitTimeout)
+		st.signal.wait(wait)
 		for !st.done.Load() && !stop.stopped() && pump(node) > 0 {
 		}
 	}
