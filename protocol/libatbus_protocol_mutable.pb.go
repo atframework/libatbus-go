@@ -5,22 +5,10 @@ package protocol
 
 import "google.golang.org/protobuf/proto"
 import "log/slog"
+import protojson "google.golang.org/protobuf/encoding/protojson"
 import pu "github.com/atframework/atframe-utils-go/proto_utility"
 import lu "github.com/atframework/atframe-utils-go/lang_utility"
 import protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-
-type innerFile_libatbus_protocol_protoReadonlyMessage interface {
-	Descriptor() protoreflect.MessageDescriptor
-	Type() protoreflect.MessageType
-	New() protoreflect.Message
-	Interface() protoreflect.ProtoMessage
-	Range(f func(protoreflect.FieldDescriptor, protoreflect.Value) bool)
-	Has(protoreflect.FieldDescriptor) bool
-	Get(protoreflect.FieldDescriptor) protoreflect.Value
-	WhichOneof(protoreflect.OneofDescriptor) protoreflect.FieldDescriptor
-	GetUnknown() protoreflect.RawFields
-	IsValid() bool
-}
 
 // ===== Clone methods for CryptoHandshakeData ===== Message ====
 func (m *CryptoHandshakeData) Clone() *CryptoHandshakeData {
@@ -48,138 +36,66 @@ func (_ *CryptoHandshakeData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[CryptoHandshakeData]()
 }
 
-// ===== Readonly wrapper for CryptoHandshakeData ===== Message ====
-type Readonly_CryptoHandshakeData struct {
-	protoData       *CryptoHandshakeData
-	fieldSequence   uint64
-	fieldType       ATBUS_CRYPTO_KEY_EXCHANGE_TYPE
-	fieldKdfType    []ATBUS_CRYPTO_KDF_TYPE
-	fieldAlgorithms []ATBUS_CRYPTO_ALGORITHM_TYPE
-	fieldPublicKey  []byte
-	fieldIvSize     uint32
-	fieldTagSize    uint32
+// Readonly_CryptoHandshakeData is a read-only view. Its zero value represents an absent message.
+type Readonly_CryptoHandshakeData struct{ protoData *CryptoHandshakeData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *CryptoHandshakeData) ToReadonly() Readonly_CryptoHandshakeData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_CryptoHandshakeData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *CryptoHandshakeData) AsReadonly() Readonly_CryptoHandshakeData {
+	return Readonly_CryptoHandshakeData{protoData: m}
+}
+
+func (r Readonly_CryptoHandshakeData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_CryptoHandshakeData) Equal(other Readonly_CryptoHandshakeData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_CryptoHandshakeData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *CryptoHandshakeData) ToReadonly() *Readonly_CryptoHandshakeData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_CryptoHandshakeData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_CryptoHandshakeData) CloneMessage() *CryptoHandshakeData { return r.protoData.Clone() }
+func (r Readonly_CryptoHandshakeData) ToMessage() *CryptoHandshakeData    { return r.CloneMessage() }
+func (r Readonly_CryptoHandshakeData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_CryptoHandshakeData) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_CryptoHandshakeData) GetSequence() uint64 {
+	return r.protoData.GetSequence()
 }
 
-func (r *Readonly_CryptoHandshakeData) CloneMessage() *CryptoHandshakeData {
-	if r == nil {
-		return new(CryptoHandshakeData)
-	}
-	return r.protoData.Clone()
+func (r Readonly_CryptoHandshakeData) GetType() ATBUS_CRYPTO_KEY_EXCHANGE_TYPE {
+	return r.protoData.GetType()
 }
 
-func (r *Readonly_CryptoHandshakeData) ToMessage() *CryptoHandshakeData {
-	return r.CloneMessage()
+func (r Readonly_CryptoHandshakeData) GetKdfType() ReadonlySlice[ATBUS_CRYPTO_KDF_TYPE] {
+	return ReadonlySlice[ATBUS_CRYPTO_KDF_TYPE]{data: r.protoData.GetKdfType(), view: readonlyScalar[ATBUS_CRYPTO_KDF_TYPE]}
 }
 
-func (r Readonly_CryptoHandshakeData) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_CryptoHandshakeData) GetAlgorithms() ReadonlySlice[ATBUS_CRYPTO_ALGORITHM_TYPE] {
+	return ReadonlySlice[ATBUS_CRYPTO_ALGORITHM_TYPE]{data: r.protoData.GetAlgorithms(), view: readonlyScalar[ATBUS_CRYPTO_ALGORITHM_TYPE]}
 }
 
-func (r *Readonly_CryptoHandshakeData) initFromProto(src *CryptoHandshakeData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldSequence = src.GetSequence()
-	r.fieldType = src.GetType()
-	if v := src.GetKdfType(); len(v) != 0 {
-		copied := make([]ATBUS_CRYPTO_KDF_TYPE, len(v))
-		copy(copied, v)
-		r.fieldKdfType = copied
-	} else {
-		r.fieldKdfType = nil
-	}
-	if v := src.GetAlgorithms(); len(v) != 0 {
-		copied := make([]ATBUS_CRYPTO_ALGORITHM_TYPE, len(v))
-		copy(copied, v)
-		r.fieldAlgorithms = copied
-	} else {
-		r.fieldAlgorithms = nil
-	}
-	if v := src.GetPublicKey(); len(v) != 0 {
-		r.fieldPublicKey = append([]byte(nil), v...)
-	} else {
-		r.fieldPublicKey = nil
-	}
-	r.fieldIvSize = src.GetIvSize()
-	r.fieldTagSize = src.GetTagSize()
+func (r Readonly_CryptoHandshakeData) GetPublicKey() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetPublicKey())
 }
 
-func (r *Readonly_CryptoHandshakeData) GetSequence() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldSequence
+func (r Readonly_CryptoHandshakeData) GetIvSize() uint32 {
+	return r.protoData.GetIvSize()
 }
 
-func (r *Readonly_CryptoHandshakeData) GetType() ATBUS_CRYPTO_KEY_EXCHANGE_TYPE {
-	if r == nil {
-		var zero ATBUS_CRYPTO_KEY_EXCHANGE_TYPE
-		return zero
-	}
-	return r.fieldType
-}
-
-func (r *Readonly_CryptoHandshakeData) GetKdfType() []ATBUS_CRYPTO_KDF_TYPE {
-	if r == nil {
-		var zero []ATBUS_CRYPTO_KDF_TYPE
-		return zero
-	}
-	return r.fieldKdfType
-}
-
-func (r *Readonly_CryptoHandshakeData) GetAlgorithms() []ATBUS_CRYPTO_ALGORITHM_TYPE {
-	if r == nil {
-		var zero []ATBUS_CRYPTO_ALGORITHM_TYPE
-		return zero
-	}
-	return r.fieldAlgorithms
-}
-
-func (r *Readonly_CryptoHandshakeData) GetPublicKey() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldPublicKey) == 0 {
-		return r.fieldPublicKey
-	}
-	dup := make([]byte, len(r.fieldPublicKey))
-	copy(dup, r.fieldPublicKey)
-	return dup
-}
-
-func (r *Readonly_CryptoHandshakeData) GetIvSize() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldIvSize
-}
-
-func (r *Readonly_CryptoHandshakeData) GetTagSize() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldTagSize
+func (r Readonly_CryptoHandshakeData) GetTagSize() uint32 {
+	return r.protoData.GetTagSize()
 }
 
 // ===== Mutable methods for CryptoHandshakeData ===== Repeated =====
@@ -310,66 +226,42 @@ func (_ *CustomCommandArgv) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[CustomCommandArgv]()
 }
 
-// ===== Readonly wrapper for CustomCommandArgv ===== Message ====
-type Readonly_CustomCommandArgv struct {
-	protoData *CustomCommandArgv
-	fieldArg  []byte
+// Readonly_CustomCommandArgv is a read-only view. Its zero value represents an absent message.
+type Readonly_CustomCommandArgv struct{ protoData *CustomCommandArgv }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *CustomCommandArgv) ToReadonly() Readonly_CustomCommandArgv {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_CustomCommandArgv) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *CustomCommandArgv) AsReadonly() Readonly_CustomCommandArgv {
+	return Readonly_CustomCommandArgv{protoData: m}
+}
+
+func (r Readonly_CustomCommandArgv) IsNil() bool { return r.protoData == nil }
+func (r Readonly_CustomCommandArgv) Equal(other Readonly_CustomCommandArgv) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_CustomCommandArgv) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *CustomCommandArgv) ToReadonly() *Readonly_CustomCommandArgv {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_CustomCommandArgv{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_CustomCommandArgv) CloneMessage() *CustomCommandArgv { return r.protoData.Clone() }
+func (r Readonly_CustomCommandArgv) ToMessage() *CustomCommandArgv    { return r.CloneMessage() }
+func (r Readonly_CustomCommandArgv) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
 }
+func (r Readonly_CustomCommandArgv) LogValue() slog.Value { return r.protoData.LogValue() }
 
-func (r *Readonly_CustomCommandArgv) CloneMessage() *CustomCommandArgv {
-	if r == nil {
-		return new(CustomCommandArgv)
-	}
-	return r.protoData.Clone()
-}
-
-func (r *Readonly_CustomCommandArgv) ToMessage() *CustomCommandArgv {
-	return r.CloneMessage()
-}
-
-func (r Readonly_CustomCommandArgv) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_CustomCommandArgv) initFromProto(src *CustomCommandArgv) {
-	if r == nil || src == nil {
-		return
-	}
-	if v := src.GetArg(); len(v) != 0 {
-		r.fieldArg = append([]byte(nil), v...)
-	} else {
-		r.fieldArg = nil
-	}
-}
-
-func (r *Readonly_CustomCommandArgv) GetArg() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldArg) == 0 {
-		return r.fieldArg
-	}
-	dup := make([]byte, len(r.fieldArg))
-	copy(dup, r.fieldArg)
-	return dup
+func (r Readonly_CustomCommandArgv) GetArg() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetArg())
 }
 
 // ===== Clone methods for CustomCommandData ===== Message ====
@@ -398,93 +290,50 @@ func (_ *CustomCommandData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[CustomCommandData]()
 }
 
-// ===== Readonly wrapper for CustomCommandData ===== Message ====
-type Readonly_CustomCommandData struct {
-	protoData      *CustomCommandData
-	fieldFrom      uint64
-	fieldCommands  []*Readonly_CustomCommandArgv
-	fieldAccessKey *Readonly_AccessData
+// Readonly_CustomCommandData is a read-only view. Its zero value represents an absent message.
+type Readonly_CustomCommandData struct{ protoData *CustomCommandData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *CustomCommandData) ToReadonly() Readonly_CustomCommandData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_CustomCommandData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *CustomCommandData) AsReadonly() Readonly_CustomCommandData {
+	return Readonly_CustomCommandData{protoData: m}
+}
+
+func (r Readonly_CustomCommandData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_CustomCommandData) Equal(other Readonly_CustomCommandData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_CustomCommandData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *CustomCommandData) ToReadonly() *Readonly_CustomCommandData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_CustomCommandData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_CustomCommandData) CloneMessage() *CustomCommandData { return r.protoData.Clone() }
+func (r Readonly_CustomCommandData) ToMessage() *CustomCommandData    { return r.CloneMessage() }
+func (r Readonly_CustomCommandData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_CustomCommandData) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_CustomCommandData) GetFrom() uint64 {
+	return r.protoData.GetFrom()
 }
 
-func (r *Readonly_CustomCommandData) CloneMessage() *CustomCommandData {
-	if r == nil {
-		return new(CustomCommandData)
-	}
-	return r.protoData.Clone()
+func (r Readonly_CustomCommandData) GetCommands() ReadonlySliceView[*CustomCommandArgv, Readonly_CustomCommandArgv] {
+	return ReadonlySliceView[*CustomCommandArgv, Readonly_CustomCommandArgv]{data: r.protoData.GetCommands(), view: (*CustomCommandArgv).AsReadonly}
 }
 
-func (r *Readonly_CustomCommandData) ToMessage() *CustomCommandData {
-	return r.CloneMessage()
-}
-
-func (r Readonly_CustomCommandData) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_CustomCommandData) initFromProto(src *CustomCommandData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldFrom = src.GetFrom()
-	if v := src.GetCommands(); len(v) != 0 {
-		out := make([]*Readonly_CustomCommandArgv, 0, len(v))
-		for _, item := range v {
-			if item == nil {
-				out = append(out, nil)
-				continue
-			}
-			out = append(out, item.ToReadonly())
-		}
-		r.fieldCommands = out
-	} else {
-		r.fieldCommands = nil
-	}
-	if v := src.GetAccessKey(); v != nil {
-		r.fieldAccessKey = v.ToReadonly()
-	} else {
-		r.fieldAccessKey = nil
-	}
-}
-
-func (r *Readonly_CustomCommandData) GetFrom() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldFrom
-}
-
-func (r *Readonly_CustomCommandData) GetCommands() []*Readonly_CustomCommandArgv {
-	if r == nil {
-		var zero []*Readonly_CustomCommandArgv
-		return zero
-	}
-	return r.fieldCommands
-}
-
-func (r *Readonly_CustomCommandData) GetAccessKey() *Readonly_AccessData {
-	if r == nil {
-		var zero *Readonly_AccessData
-		return zero
-	}
-	return r.fieldAccessKey
+func (r Readonly_CustomCommandData) GetAccessKey() Readonly_AccessData {
+	return (*AccessData).AsReadonly(r.protoData.GetAccessKey())
 }
 
 // ===== Mutable methods for CustomCommandData ===== Repeated =====
@@ -582,112 +431,58 @@ func (_ *ForwardData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[ForwardData]()
 }
 
-// ===== Readonly wrapper for ForwardData ===== Message ====
-type Readonly_ForwardData struct {
-	protoData    *ForwardData
-	fieldFrom    uint64
-	fieldTo      uint64
-	fieldRouter  []uint64
-	fieldContent []byte
-	fieldFlags   uint32
+// Readonly_ForwardData is a read-only view. Its zero value represents an absent message.
+type Readonly_ForwardData struct{ protoData *ForwardData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *ForwardData) ToReadonly() Readonly_ForwardData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_ForwardData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *ForwardData) AsReadonly() Readonly_ForwardData {
+	return Readonly_ForwardData{protoData: m}
+}
+
+func (r Readonly_ForwardData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_ForwardData) Equal(other Readonly_ForwardData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_ForwardData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *ForwardData) ToReadonly() *Readonly_ForwardData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_ForwardData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_ForwardData) CloneMessage() *ForwardData { return r.protoData.Clone() }
+func (r Readonly_ForwardData) ToMessage() *ForwardData    { return r.CloneMessage() }
+func (r Readonly_ForwardData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_ForwardData) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_ForwardData) GetFrom() uint64 {
+	return r.protoData.GetFrom()
 }
 
-func (r *Readonly_ForwardData) CloneMessage() *ForwardData {
-	if r == nil {
-		return new(ForwardData)
-	}
-	return r.protoData.Clone()
+func (r Readonly_ForwardData) GetTo() uint64 {
+	return r.protoData.GetTo()
 }
 
-func (r *Readonly_ForwardData) ToMessage() *ForwardData {
-	return r.CloneMessage()
+func (r Readonly_ForwardData) GetRouter() ReadonlySlice[uint64] {
+	return ReadonlySlice[uint64]{data: r.protoData.GetRouter(), view: readonlyScalar[uint64]}
 }
 
-func (r Readonly_ForwardData) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_ForwardData) GetContent() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetContent())
 }
 
-func (r *Readonly_ForwardData) initFromProto(src *ForwardData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldFrom = src.GetFrom()
-	r.fieldTo = src.GetTo()
-	if v := src.GetRouter(); len(v) != 0 {
-		copied := make([]uint64, len(v))
-		copy(copied, v)
-		r.fieldRouter = copied
-	} else {
-		r.fieldRouter = nil
-	}
-	if v := src.GetContent(); len(v) != 0 {
-		r.fieldContent = append([]byte(nil), v...)
-	} else {
-		r.fieldContent = nil
-	}
-	r.fieldFlags = src.GetFlags()
-}
-
-func (r *Readonly_ForwardData) GetFrom() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldFrom
-}
-
-func (r *Readonly_ForwardData) GetTo() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldTo
-}
-
-func (r *Readonly_ForwardData) GetRouter() []uint64 {
-	if r == nil {
-		var zero []uint64
-		return zero
-	}
-	return r.fieldRouter
-}
-
-func (r *Readonly_ForwardData) GetContent() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldContent) == 0 {
-		return r.fieldContent
-	}
-	dup := make([]byte, len(r.fieldContent))
-	copy(dup, r.fieldContent)
-	return dup
-}
-
-func (r *Readonly_ForwardData) GetFlags() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldFlags
+func (r Readonly_ForwardData) GetFlags() uint32 {
+	return r.protoData.GetFlags()
 }
 
 // ===== Mutable methods for ForwardData ===== Repeated =====
@@ -767,107 +562,58 @@ func (_ *AccessData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AccessData]()
 }
 
-// ===== Readonly wrapper for AccessData ===== Message ====
-type Readonly_AccessData struct {
-	protoData      *AccessData
-	fieldAlgorithm ATBUS_ACCESS_DATA_ALGORITHM_TYPE
-	fieldTimestamp int64
-	fieldNonce1    uint64
-	fieldNonce2    uint64
-	fieldSignature [][]byte
+// Readonly_AccessData is a read-only view. Its zero value represents an absent message.
+type Readonly_AccessData struct{ protoData *AccessData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AccessData) ToReadonly() Readonly_AccessData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AccessData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AccessData) AsReadonly() Readonly_AccessData {
+	return Readonly_AccessData{protoData: m}
+}
+
+func (r Readonly_AccessData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AccessData) Equal(other Readonly_AccessData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AccessData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AccessData) ToReadonly() *Readonly_AccessData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AccessData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AccessData) CloneMessage() *AccessData { return r.protoData.Clone() }
+func (r Readonly_AccessData) ToMessage() *AccessData    { return r.CloneMessage() }
+func (r Readonly_AccessData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AccessData) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AccessData) GetAlgorithm() ATBUS_ACCESS_DATA_ALGORITHM_TYPE {
+	return r.protoData.GetAlgorithm()
 }
 
-func (r *Readonly_AccessData) CloneMessage() *AccessData {
-	if r == nil {
-		return new(AccessData)
-	}
-	return r.protoData.Clone()
+func (r Readonly_AccessData) GetTimestamp() int64 {
+	return r.protoData.GetTimestamp()
 }
 
-func (r *Readonly_AccessData) ToMessage() *AccessData {
-	return r.CloneMessage()
+func (r Readonly_AccessData) GetNonce1() uint64 {
+	return r.protoData.GetNonce1()
 }
 
-func (r Readonly_AccessData) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_AccessData) GetNonce2() uint64 {
+	return r.protoData.GetNonce2()
 }
 
-func (r *Readonly_AccessData) initFromProto(src *AccessData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldAlgorithm = src.GetAlgorithm()
-	r.fieldTimestamp = src.GetTimestamp()
-	r.fieldNonce1 = src.GetNonce1()
-	r.fieldNonce2 = src.GetNonce2()
-	if v := src.GetSignature(); len(v) != 0 {
-		out := make([][]byte, len(v))
-		for i := range v {
-			if len(v[i]) != 0 {
-				out[i] = append([]byte(nil), v[i]...)
-			}
-		}
-		r.fieldSignature = out
-	} else {
-		r.fieldSignature = nil
-	}
-}
-
-func (r *Readonly_AccessData) GetAlgorithm() ATBUS_ACCESS_DATA_ALGORITHM_TYPE {
-	if r == nil {
-		var zero ATBUS_ACCESS_DATA_ALGORITHM_TYPE
-		return zero
-	}
-	return r.fieldAlgorithm
-}
-
-func (r *Readonly_AccessData) GetTimestamp() int64 {
-	if r == nil {
-		var zero int64
-		return zero
-	}
-	return r.fieldTimestamp
-}
-
-func (r *Readonly_AccessData) GetNonce1() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldNonce1
-}
-
-func (r *Readonly_AccessData) GetNonce2() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldNonce2
-}
-
-func (r *Readonly_AccessData) GetSignature() [][]byte {
-	if r == nil {
-		var zero [][]byte
-		return zero
-	}
-	return r.fieldSignature
+func (r Readonly_AccessData) GetSignature() ReadonlySliceView[[]byte, ReadonlySlice[byte]] {
+	return ReadonlySliceView[[]byte, ReadonlySlice[byte]]{data: r.protoData.GetSignature(), view: readonlyBytes}
 }
 
 // ===== Mutable methods for AccessData ===== Repeated =====
@@ -947,117 +693,58 @@ func (_ *ChannelData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[ChannelData]()
 }
 
-// ===== Readonly wrapper for ChannelData ===== Message ====
-type Readonly_ChannelData struct {
-	protoData            *ChannelData
-	fieldAddress         string
-	fieldMatchScope      string
-	fieldMatchHosts      []string
-	fieldMatchNamespaces []string
-	fieldMatchLabels     map[string]string
+// Readonly_ChannelData is a read-only view. Its zero value represents an absent message.
+type Readonly_ChannelData struct{ protoData *ChannelData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *ChannelData) ToReadonly() Readonly_ChannelData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_ChannelData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *ChannelData) AsReadonly() Readonly_ChannelData {
+	return Readonly_ChannelData{protoData: m}
+}
+
+func (r Readonly_ChannelData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_ChannelData) Equal(other Readonly_ChannelData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_ChannelData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *ChannelData) ToReadonly() *Readonly_ChannelData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_ChannelData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_ChannelData) CloneMessage() *ChannelData { return r.protoData.Clone() }
+func (r Readonly_ChannelData) ToMessage() *ChannelData    { return r.CloneMessage() }
+func (r Readonly_ChannelData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_ChannelData) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_ChannelData) GetAddress() string {
+	return r.protoData.GetAddress()
 }
 
-func (r *Readonly_ChannelData) CloneMessage() *ChannelData {
-	if r == nil {
-		return new(ChannelData)
-	}
-	return r.protoData.Clone()
+func (r Readonly_ChannelData) GetMatchScope() string {
+	return r.protoData.GetMatchScope()
 }
 
-func (r *Readonly_ChannelData) ToMessage() *ChannelData {
-	return r.CloneMessage()
+func (r Readonly_ChannelData) GetMatchHosts() ReadonlySlice[string] {
+	return ReadonlySlice[string]{data: r.protoData.GetMatchHosts(), view: readonlyScalar[string]}
 }
 
-func (r Readonly_ChannelData) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_ChannelData) GetMatchNamespaces() ReadonlySlice[string] {
+	return ReadonlySlice[string]{data: r.protoData.GetMatchNamespaces(), view: readonlyScalar[string]}
 }
 
-func (r *Readonly_ChannelData) initFromProto(src *ChannelData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldAddress = src.GetAddress()
-	r.fieldMatchScope = src.GetMatchScope()
-	if v := src.GetMatchHosts(); len(v) != 0 {
-		copied := make([]string, len(v))
-		copy(copied, v)
-		r.fieldMatchHosts = copied
-	} else {
-		r.fieldMatchHosts = nil
-	}
-	if v := src.GetMatchNamespaces(); len(v) != 0 {
-		copied := make([]string, len(v))
-		copy(copied, v)
-		r.fieldMatchNamespaces = copied
-	} else {
-		r.fieldMatchNamespaces = nil
-	}
-	if v := src.GetMatchLabels(); len(v) != 0 {
-		copied := make(map[string]string, len(v))
-		for mk, mv := range v {
-			copied[mk] = mv
-		}
-		r.fieldMatchLabels = copied
-	} else {
-		r.fieldMatchLabels = nil
-	}
-}
-
-func (r *Readonly_ChannelData) GetAddress() string {
-	if r == nil {
-		var zero string
-		return zero
-	}
-	return r.fieldAddress
-}
-
-func (r *Readonly_ChannelData) GetMatchScope() string {
-	if r == nil {
-		var zero string
-		return zero
-	}
-	return r.fieldMatchScope
-}
-
-func (r *Readonly_ChannelData) GetMatchHosts() []string {
-	if r == nil {
-		var zero []string
-		return zero
-	}
-	return r.fieldMatchHosts
-}
-
-func (r *Readonly_ChannelData) GetMatchNamespaces() []string {
-	if r == nil {
-		var zero []string
-		return zero
-	}
-	return r.fieldMatchNamespaces
-}
-
-func (r *Readonly_ChannelData) GetMatchLabels() map[string]string {
-	if r == nil {
-		var zero map[string]string
-		return zero
-	}
-	return r.fieldMatchLabels
+func (r Readonly_ChannelData) GetMatchLabels() ReadonlyMap[string, string] {
+	return ReadonlyMap[string, string]{data: r.protoData.GetMatchLabels(), view: readonlyScalar[string]}
 }
 
 // ===== Mutable methods for ChannelData ===== Repeated =====
@@ -1196,71 +883,46 @@ func (_ *PingData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[PingData]()
 }
 
-// ===== Readonly wrapper for PingData ===== Message ====
-type Readonly_PingData struct {
-	protoData            *PingData
-	fieldTimePoint       int64
-	fieldCryptoHandshake *Readonly_CryptoHandshakeData
+// Readonly_PingData is a read-only view. Its zero value represents an absent message.
+type Readonly_PingData struct{ protoData *PingData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *PingData) ToReadonly() Readonly_PingData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_PingData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *PingData) AsReadonly() Readonly_PingData {
+	return Readonly_PingData{protoData: m}
+}
+
+func (r Readonly_PingData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_PingData) Equal(other Readonly_PingData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_PingData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *PingData) ToReadonly() *Readonly_PingData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_PingData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_PingData) CloneMessage() *PingData { return r.protoData.Clone() }
+func (r Readonly_PingData) ToMessage() *PingData    { return r.CloneMessage() }
+func (r Readonly_PingData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_PingData) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_PingData) GetTimePoint() int64 {
+	return r.protoData.GetTimePoint()
 }
 
-func (r *Readonly_PingData) CloneMessage() *PingData {
-	if r == nil {
-		return new(PingData)
-	}
-	return r.protoData.Clone()
-}
-
-func (r *Readonly_PingData) ToMessage() *PingData {
-	return r.CloneMessage()
-}
-
-func (r Readonly_PingData) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_PingData) initFromProto(src *PingData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldTimePoint = src.GetTimePoint()
-	if v := src.GetCryptoHandshake(); v != nil {
-		r.fieldCryptoHandshake = v.ToReadonly()
-	} else {
-		r.fieldCryptoHandshake = nil
-	}
-}
-
-func (r *Readonly_PingData) GetTimePoint() int64 {
-	if r == nil {
-		var zero int64
-		return zero
-	}
-	return r.fieldTimePoint
-}
-
-func (r *Readonly_PingData) GetCryptoHandshake() *Readonly_CryptoHandshakeData {
-	if r == nil {
-		var zero *Readonly_CryptoHandshakeData
-		return zero
-	}
-	return r.fieldCryptoHandshake
+func (r Readonly_PingData) GetCryptoHandshake() Readonly_CryptoHandshakeData {
+	return (*CryptoHandshakeData).AsReadonly(r.protoData.GetCryptoHandshake())
 }
 
 // ===== Mutable methods for PingData ===== Message =====
@@ -1297,107 +959,66 @@ func (_ *AudpTransportParameters) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpTransportParameters]()
 }
 
-// ===== Readonly wrapper for AudpTransportParameters ===== Message ====
-type Readonly_AudpTransportParameters struct {
-	protoData     *AudpTransportParameters
-	fieldFlags    uint32
-	fieldMaxUdp   uint32
-	fieldMaxBlock uint32
-	fieldRxBytes  uint32
-	fieldRxMids   uint32
-	fieldIdleS    uint32
+// Readonly_AudpTransportParameters is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpTransportParameters struct{ protoData *AudpTransportParameters }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpTransportParameters) ToReadonly() Readonly_AudpTransportParameters {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpTransportParameters) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpTransportParameters) AsReadonly() Readonly_AudpTransportParameters {
+	return Readonly_AudpTransportParameters{protoData: m}
+}
+
+func (r Readonly_AudpTransportParameters) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpTransportParameters) Equal(other Readonly_AudpTransportParameters) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpTransportParameters) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpTransportParameters) ToReadonly() *Readonly_AudpTransportParameters {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpTransportParameters{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
-}
-
-func (r *Readonly_AudpTransportParameters) CloneMessage() *AudpTransportParameters {
-	if r == nil {
-		return new(AudpTransportParameters)
-	}
+func (r Readonly_AudpTransportParameters) CloneMessage() *AudpTransportParameters {
 	return r.protoData.Clone()
 }
-
-func (r *Readonly_AudpTransportParameters) ToMessage() *AudpTransportParameters {
+func (r Readonly_AudpTransportParameters) ToMessage() *AudpTransportParameters {
 	return r.CloneMessage()
 }
+func (r Readonly_AudpTransportParameters) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpTransportParameters) LogValue() slog.Value { return r.protoData.LogValue() }
 
-func (r Readonly_AudpTransportParameters) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_AudpTransportParameters) GetFlags() uint32 {
+	return r.protoData.GetFlags()
 }
 
-func (r *Readonly_AudpTransportParameters) initFromProto(src *AudpTransportParameters) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldFlags = src.GetFlags()
-	r.fieldMaxUdp = src.GetMaxUdp()
-	r.fieldMaxBlock = src.GetMaxBlock()
-	r.fieldRxBytes = src.GetRxBytes()
-	r.fieldRxMids = src.GetRxMids()
-	r.fieldIdleS = src.GetIdleS()
+func (r Readonly_AudpTransportParameters) GetMaxUdp() uint32 {
+	return r.protoData.GetMaxUdp()
 }
 
-func (r *Readonly_AudpTransportParameters) GetFlags() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldFlags
+func (r Readonly_AudpTransportParameters) GetMaxBlock() uint32 {
+	return r.protoData.GetMaxBlock()
 }
 
-func (r *Readonly_AudpTransportParameters) GetMaxUdp() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldMaxUdp
+func (r Readonly_AudpTransportParameters) GetRxBytes() uint32 {
+	return r.protoData.GetRxBytes()
 }
 
-func (r *Readonly_AudpTransportParameters) GetMaxBlock() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldMaxBlock
+func (r Readonly_AudpTransportParameters) GetRxMids() uint32 {
+	return r.protoData.GetRxMids()
 }
 
-func (r *Readonly_AudpTransportParameters) GetRxBytes() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldRxBytes
-}
-
-func (r *Readonly_AudpTransportParameters) GetRxMids() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldRxMids
-}
-
-func (r *Readonly_AudpTransportParameters) GetIdleS() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldIdleS
+func (r Readonly_AudpTransportParameters) GetIdleS() uint32 {
+	return r.protoData.GetIdleS()
 }
 
 // ===== Clone methods for AudpLongHeader ===== Message ====
@@ -1426,114 +1047,54 @@ func (_ *AudpLongHeader) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpLongHeader]()
 }
 
-// ===== Readonly wrapper for AudpLongHeader ===== Message ====
-type Readonly_AudpLongHeader struct {
-	protoData           *AudpLongHeader
-	fieldDestinationCid []byte
-	fieldSourceCid      []byte
-	fieldAttemptNonce   []byte
-	fieldPacketNumber   uint32
+// Readonly_AudpLongHeader is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpLongHeader struct{ protoData *AudpLongHeader }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpLongHeader) ToReadonly() Readonly_AudpLongHeader {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpLongHeader) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpLongHeader) AsReadonly() Readonly_AudpLongHeader {
+	return Readonly_AudpLongHeader{protoData: m}
+}
+
+func (r Readonly_AudpLongHeader) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpLongHeader) Equal(other Readonly_AudpLongHeader) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpLongHeader) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpLongHeader) ToReadonly() *Readonly_AudpLongHeader {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpLongHeader{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpLongHeader) CloneMessage() *AudpLongHeader { return r.protoData.Clone() }
+func (r Readonly_AudpLongHeader) ToMessage() *AudpLongHeader    { return r.CloneMessage() }
+func (r Readonly_AudpLongHeader) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpLongHeader) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AudpLongHeader) GetDestinationCid() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetDestinationCid())
 }
 
-func (r *Readonly_AudpLongHeader) CloneMessage() *AudpLongHeader {
-	if r == nil {
-		return new(AudpLongHeader)
-	}
-	return r.protoData.Clone()
+func (r Readonly_AudpLongHeader) GetSourceCid() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetSourceCid())
 }
 
-func (r *Readonly_AudpLongHeader) ToMessage() *AudpLongHeader {
-	return r.CloneMessage()
+func (r Readonly_AudpLongHeader) GetAttemptNonce() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetAttemptNonce())
 }
 
-func (r Readonly_AudpLongHeader) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_AudpLongHeader) initFromProto(src *AudpLongHeader) {
-	if r == nil || src == nil {
-		return
-	}
-	if v := src.GetDestinationCid(); len(v) != 0 {
-		r.fieldDestinationCid = append([]byte(nil), v...)
-	} else {
-		r.fieldDestinationCid = nil
-	}
-	if v := src.GetSourceCid(); len(v) != 0 {
-		r.fieldSourceCid = append([]byte(nil), v...)
-	} else {
-		r.fieldSourceCid = nil
-	}
-	if v := src.GetAttemptNonce(); len(v) != 0 {
-		r.fieldAttemptNonce = append([]byte(nil), v...)
-	} else {
-		r.fieldAttemptNonce = nil
-	}
-	r.fieldPacketNumber = src.GetPacketNumber()
-}
-
-func (r *Readonly_AudpLongHeader) GetDestinationCid() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldDestinationCid) == 0 {
-		return r.fieldDestinationCid
-	}
-	dup := make([]byte, len(r.fieldDestinationCid))
-	copy(dup, r.fieldDestinationCid)
-	return dup
-}
-
-func (r *Readonly_AudpLongHeader) GetSourceCid() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldSourceCid) == 0 {
-		return r.fieldSourceCid
-	}
-	dup := make([]byte, len(r.fieldSourceCid))
-	copy(dup, r.fieldSourceCid)
-	return dup
-}
-
-func (r *Readonly_AudpLongHeader) GetAttemptNonce() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldAttemptNonce) == 0 {
-		return r.fieldAttemptNonce
-	}
-	dup := make([]byte, len(r.fieldAttemptNonce))
-	copy(dup, r.fieldAttemptNonce)
-	return dup
-}
-
-func (r *Readonly_AudpLongHeader) GetPacketNumber() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldPacketNumber
+func (r Readonly_AudpLongHeader) GetPacketNumber() uint32 {
+	return r.protoData.GetPacketNumber()
 }
 
 // ===== Clone methods for AudpFragment ===== Message ====
@@ -1562,96 +1123,54 @@ func (_ *AudpFragment) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpFragment]()
 }
 
-// ===== Readonly wrapper for AudpFragment ===== Message ====
-type Readonly_AudpFragment struct {
-	protoData    *AudpFragment
-	fieldMid     uint32
-	fieldTotal   uint32
-	fieldOffset  uint32
-	fieldPayload []byte
+// Readonly_AudpFragment is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpFragment struct{ protoData *AudpFragment }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpFragment) ToReadonly() Readonly_AudpFragment {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpFragment) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpFragment) AsReadonly() Readonly_AudpFragment {
+	return Readonly_AudpFragment{protoData: m}
+}
+
+func (r Readonly_AudpFragment) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpFragment) Equal(other Readonly_AudpFragment) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpFragment) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpFragment) ToReadonly() *Readonly_AudpFragment {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpFragment{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpFragment) CloneMessage() *AudpFragment { return r.protoData.Clone() }
+func (r Readonly_AudpFragment) ToMessage() *AudpFragment    { return r.CloneMessage() }
+func (r Readonly_AudpFragment) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpFragment) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AudpFragment) GetMid() uint32 {
+	return r.protoData.GetMid()
 }
 
-func (r *Readonly_AudpFragment) CloneMessage() *AudpFragment {
-	if r == nil {
-		return new(AudpFragment)
-	}
-	return r.protoData.Clone()
+func (r Readonly_AudpFragment) GetTotal() uint32 {
+	return r.protoData.GetTotal()
 }
 
-func (r *Readonly_AudpFragment) ToMessage() *AudpFragment {
-	return r.CloneMessage()
+func (r Readonly_AudpFragment) GetOffset() uint32 {
+	return r.protoData.GetOffset()
 }
 
-func (r Readonly_AudpFragment) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_AudpFragment) initFromProto(src *AudpFragment) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldMid = src.GetMid()
-	r.fieldTotal = src.GetTotal()
-	r.fieldOffset = src.GetOffset()
-	if v := src.GetPayload(); len(v) != 0 {
-		r.fieldPayload = append([]byte(nil), v...)
-	} else {
-		r.fieldPayload = nil
-	}
-}
-
-func (r *Readonly_AudpFragment) GetMid() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldMid
-}
-
-func (r *Readonly_AudpFragment) GetTotal() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldTotal
-}
-
-func (r *Readonly_AudpFragment) GetOffset() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldOffset
-}
-
-func (r *Readonly_AudpFragment) GetPayload() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldPayload) == 0 {
-		return r.fieldPayload
-	}
-	dup := make([]byte, len(r.fieldPayload))
-	copy(dup, r.fieldPayload)
-	return dup
+func (r Readonly_AudpFragment) GetPayload() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetPayload())
 }
 
 // ===== Clone methods for AudpAck ===== Message ====
@@ -1680,97 +1199,58 @@ func (_ *AudpAck) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpAck]()
 }
 
-// ===== Readonly wrapper for AudpAck ===== Message ====
-type Readonly_AudpAck struct {
-	protoData         *AudpAck
-	fieldBasePn       uint32
-	fieldReceived     uint64
-	fieldDataRetired  uint32
-	fieldRecoveredSid uint32
-	fieldAckDelayMs   uint32
+// Readonly_AudpAck is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpAck struct{ protoData *AudpAck }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpAck) ToReadonly() Readonly_AudpAck {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpAck) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpAck) AsReadonly() Readonly_AudpAck {
+	return Readonly_AudpAck{protoData: m}
+}
+
+func (r Readonly_AudpAck) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpAck) Equal(other Readonly_AudpAck) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpAck) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpAck) ToReadonly() *Readonly_AudpAck {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpAck{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpAck) CloneMessage() *AudpAck { return r.protoData.Clone() }
+func (r Readonly_AudpAck) ToMessage() *AudpAck    { return r.CloneMessage() }
+func (r Readonly_AudpAck) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpAck) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AudpAck) GetBasePn() uint32 {
+	return r.protoData.GetBasePn()
 }
 
-func (r *Readonly_AudpAck) CloneMessage() *AudpAck {
-	if r == nil {
-		return new(AudpAck)
-	}
-	return r.protoData.Clone()
+func (r Readonly_AudpAck) GetReceived() uint64 {
+	return r.protoData.GetReceived()
 }
 
-func (r *Readonly_AudpAck) ToMessage() *AudpAck {
-	return r.CloneMessage()
+func (r Readonly_AudpAck) GetDataRetired() uint32 {
+	return r.protoData.GetDataRetired()
 }
 
-func (r Readonly_AudpAck) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_AudpAck) GetRecoveredSid() uint32 {
+	return r.protoData.GetRecoveredSid()
 }
 
-func (r *Readonly_AudpAck) initFromProto(src *AudpAck) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldBasePn = src.GetBasePn()
-	r.fieldReceived = src.GetReceived()
-	r.fieldDataRetired = src.GetDataRetired()
-	r.fieldRecoveredSid = src.GetRecoveredSid()
-	r.fieldAckDelayMs = src.GetAckDelayMs()
-}
-
-func (r *Readonly_AudpAck) GetBasePn() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldBasePn
-}
-
-func (r *Readonly_AudpAck) GetReceived() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldReceived
-}
-
-func (r *Readonly_AudpAck) GetDataRetired() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldDataRetired
-}
-
-func (r *Readonly_AudpAck) GetRecoveredSid() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldRecoveredSid
-}
-
-func (r *Readonly_AudpAck) GetAckDelayMs() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldAckDelayMs
+func (r Readonly_AudpAck) GetAckDelayMs() uint32 {
+	return r.protoData.GetAckDelayMs()
 }
 
 // ===== Clone methods for AudpRegistration ===== Message ====
@@ -1799,104 +1279,54 @@ func (_ *AudpRegistration) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpRegistration]()
 }
 
-// ===== Readonly wrapper for AudpRegistration ===== Message ====
-type Readonly_AudpRegistration struct {
-	protoData        *AudpRegistration
-	fieldCookie      []byte
-	fieldUnixSeconds uint64
-	fieldFragment    *Readonly_AudpFragment
-	fieldAck         *Readonly_AudpAck
+// Readonly_AudpRegistration is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpRegistration struct{ protoData *AudpRegistration }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpRegistration) ToReadonly() Readonly_AudpRegistration {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpRegistration) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpRegistration) AsReadonly() Readonly_AudpRegistration {
+	return Readonly_AudpRegistration{protoData: m}
+}
+
+func (r Readonly_AudpRegistration) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpRegistration) Equal(other Readonly_AudpRegistration) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpRegistration) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpRegistration) ToReadonly() *Readonly_AudpRegistration {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpRegistration{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpRegistration) CloneMessage() *AudpRegistration { return r.protoData.Clone() }
+func (r Readonly_AudpRegistration) ToMessage() *AudpRegistration    { return r.CloneMessage() }
+func (r Readonly_AudpRegistration) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpRegistration) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AudpRegistration) GetCookie() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetCookie())
 }
 
-func (r *Readonly_AudpRegistration) CloneMessage() *AudpRegistration {
-	if r == nil {
-		return new(AudpRegistration)
-	}
-	return r.protoData.Clone()
+func (r Readonly_AudpRegistration) GetUnixSeconds() uint64 {
+	return r.protoData.GetUnixSeconds()
 }
 
-func (r *Readonly_AudpRegistration) ToMessage() *AudpRegistration {
-	return r.CloneMessage()
+func (r Readonly_AudpRegistration) GetFragment() Readonly_AudpFragment {
+	return (*AudpFragment).AsReadonly(r.protoData.GetFragment())
 }
 
-func (r Readonly_AudpRegistration) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_AudpRegistration) initFromProto(src *AudpRegistration) {
-	if r == nil || src == nil {
-		return
-	}
-	if v := src.GetCookie(); len(v) != 0 {
-		r.fieldCookie = append([]byte(nil), v...)
-	} else {
-		r.fieldCookie = nil
-	}
-	r.fieldUnixSeconds = src.GetUnixSeconds()
-	if v := src.GetFragment(); v != nil {
-		r.fieldFragment = v.ToReadonly()
-	} else {
-		r.fieldFragment = nil
-	}
-	if v := src.GetAck(); v != nil {
-		r.fieldAck = v.ToReadonly()
-	} else {
-		r.fieldAck = nil
-	}
-}
-
-func (r *Readonly_AudpRegistration) GetCookie() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldCookie) == 0 {
-		return r.fieldCookie
-	}
-	dup := make([]byte, len(r.fieldCookie))
-	copy(dup, r.fieldCookie)
-	return dup
-}
-
-func (r *Readonly_AudpRegistration) GetUnixSeconds() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldUnixSeconds
-}
-
-func (r *Readonly_AudpRegistration) GetFragment() *Readonly_AudpFragment {
-	if r == nil {
-		var zero *Readonly_AudpFragment
-		return zero
-	}
-	return r.fieldFragment
-}
-
-func (r *Readonly_AudpRegistration) GetAck() *Readonly_AudpAck {
-	if r == nil {
-		var zero *Readonly_AudpAck
-		return zero
-	}
-	return r.fieldAck
+func (r Readonly_AudpRegistration) GetAck() Readonly_AudpAck {
+	return (*AudpAck).AsReadonly(r.protoData.GetAck())
 }
 
 // ===== Mutable methods for AudpRegistration ===== Message =====
@@ -1941,69 +1371,42 @@ func (_ *AudpSymbol) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpSymbol]()
 }
 
-// ===== Readonly wrapper for AudpSymbol ===== Message ====
-type Readonly_AudpSymbol struct {
-	protoData      *AudpSymbol
-	fieldFragments []*Readonly_AudpFragment
+// Readonly_AudpSymbol is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpSymbol struct{ protoData *AudpSymbol }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpSymbol) ToReadonly() Readonly_AudpSymbol {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpSymbol) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpSymbol) AsReadonly() Readonly_AudpSymbol {
+	return Readonly_AudpSymbol{protoData: m}
+}
+
+func (r Readonly_AudpSymbol) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpSymbol) Equal(other Readonly_AudpSymbol) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpSymbol) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpSymbol) ToReadonly() *Readonly_AudpSymbol {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpSymbol{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpSymbol) CloneMessage() *AudpSymbol { return r.protoData.Clone() }
+func (r Readonly_AudpSymbol) ToMessage() *AudpSymbol    { return r.CloneMessage() }
+func (r Readonly_AudpSymbol) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
 }
+func (r Readonly_AudpSymbol) LogValue() slog.Value { return r.protoData.LogValue() }
 
-func (r *Readonly_AudpSymbol) CloneMessage() *AudpSymbol {
-	if r == nil {
-		return new(AudpSymbol)
-	}
-	return r.protoData.Clone()
-}
-
-func (r *Readonly_AudpSymbol) ToMessage() *AudpSymbol {
-	return r.CloneMessage()
-}
-
-func (r Readonly_AudpSymbol) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_AudpSymbol) initFromProto(src *AudpSymbol) {
-	if r == nil || src == nil {
-		return
-	}
-	if v := src.GetFragments(); len(v) != 0 {
-		out := make([]*Readonly_AudpFragment, 0, len(v))
-		for _, item := range v {
-			if item == nil {
-				out = append(out, nil)
-				continue
-			}
-			out = append(out, item.ToReadonly())
-		}
-		r.fieldFragments = out
-	} else {
-		r.fieldFragments = nil
-	}
-}
-
-func (r *Readonly_AudpSymbol) GetFragments() []*Readonly_AudpFragment {
-	if r == nil {
-		var zero []*Readonly_AudpFragment
-		return zero
-	}
-	return r.fieldFragments
+func (r Readonly_AudpSymbol) GetFragments() ReadonlySliceView[*AudpFragment, Readonly_AudpFragment] {
+	return ReadonlySliceView[*AudpFragment, Readonly_AudpFragment]{data: r.protoData.GetFragments(), view: (*AudpFragment).AsReadonly}
 }
 
 // ===== Mutable methods for AudpSymbol ===== Repeated =====
@@ -2093,90 +1496,50 @@ func (_ *AudpData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpData]()
 }
 
-// ===== Readonly wrapper for AudpData ===== Message ====
-type Readonly_AudpData struct {
-	protoData   *AudpData
-	fieldSid    uint32
-	fieldSymbol []byte
-	fieldAck    *Readonly_AudpAck
+// Readonly_AudpData is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpData struct{ protoData *AudpData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpData) ToReadonly() Readonly_AudpData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpData) AsReadonly() Readonly_AudpData {
+	return Readonly_AudpData{protoData: m}
+}
+
+func (r Readonly_AudpData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpData) Equal(other Readonly_AudpData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpData) ToReadonly() *Readonly_AudpData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpData) CloneMessage() *AudpData { return r.protoData.Clone() }
+func (r Readonly_AudpData) ToMessage() *AudpData    { return r.CloneMessage() }
+func (r Readonly_AudpData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpData) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AudpData) GetSid() uint32 {
+	return r.protoData.GetSid()
 }
 
-func (r *Readonly_AudpData) CloneMessage() *AudpData {
-	if r == nil {
-		return new(AudpData)
-	}
-	return r.protoData.Clone()
+func (r Readonly_AudpData) GetSymbol() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetSymbol())
 }
 
-func (r *Readonly_AudpData) ToMessage() *AudpData {
-	return r.CloneMessage()
-}
-
-func (r Readonly_AudpData) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_AudpData) initFromProto(src *AudpData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldSid = src.GetSid()
-	if v := src.GetSymbol(); len(v) != 0 {
-		r.fieldSymbol = append([]byte(nil), v...)
-	} else {
-		r.fieldSymbol = nil
-	}
-	if v := src.GetAck(); v != nil {
-		r.fieldAck = v.ToReadonly()
-	} else {
-		r.fieldAck = nil
-	}
-}
-
-func (r *Readonly_AudpData) GetSid() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldSid
-}
-
-func (r *Readonly_AudpData) GetSymbol() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldSymbol) == 0 {
-		return r.fieldSymbol
-	}
-	dup := make([]byte, len(r.fieldSymbol))
-	copy(dup, r.fieldSymbol)
-	return dup
-}
-
-func (r *Readonly_AudpData) GetAck() *Readonly_AudpAck {
-	if r == nil {
-		var zero *Readonly_AudpAck
-		return zero
-	}
-	return r.fieldAck
+func (r Readonly_AudpData) GetAck() Readonly_AudpAck {
+	return (*AudpAck).AsReadonly(r.protoData.GetAck())
 }
 
 // ===== Mutable methods for AudpData ===== Message =====
@@ -2213,96 +1576,54 @@ func (_ *AudpFec) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpFec]()
 }
 
-// ===== Readonly wrapper for AudpFec ===== Message ====
-type Readonly_AudpFec struct {
-	protoData      *AudpFec
-	fieldFirstSid  uint32
-	fieldCount     uint32
-	fieldLengthXor uint32
-	fieldParity    []byte
+// Readonly_AudpFec is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpFec struct{ protoData *AudpFec }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpFec) ToReadonly() Readonly_AudpFec {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpFec) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpFec) AsReadonly() Readonly_AudpFec {
+	return Readonly_AudpFec{protoData: m}
+}
+
+func (r Readonly_AudpFec) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpFec) Equal(other Readonly_AudpFec) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpFec) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpFec) ToReadonly() *Readonly_AudpFec {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpFec{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpFec) CloneMessage() *AudpFec { return r.protoData.Clone() }
+func (r Readonly_AudpFec) ToMessage() *AudpFec    { return r.CloneMessage() }
+func (r Readonly_AudpFec) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpFec) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AudpFec) GetFirstSid() uint32 {
+	return r.protoData.GetFirstSid()
 }
 
-func (r *Readonly_AudpFec) CloneMessage() *AudpFec {
-	if r == nil {
-		return new(AudpFec)
-	}
-	return r.protoData.Clone()
+func (r Readonly_AudpFec) GetCount() uint32 {
+	return r.protoData.GetCount()
 }
 
-func (r *Readonly_AudpFec) ToMessage() *AudpFec {
-	return r.CloneMessage()
+func (r Readonly_AudpFec) GetLengthXor() uint32 {
+	return r.protoData.GetLengthXor()
 }
 
-func (r Readonly_AudpFec) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_AudpFec) initFromProto(src *AudpFec) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldFirstSid = src.GetFirstSid()
-	r.fieldCount = src.GetCount()
-	r.fieldLengthXor = src.GetLengthXor()
-	if v := src.GetParity(); len(v) != 0 {
-		r.fieldParity = append([]byte(nil), v...)
-	} else {
-		r.fieldParity = nil
-	}
-}
-
-func (r *Readonly_AudpFec) GetFirstSid() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldFirstSid
-}
-
-func (r *Readonly_AudpFec) GetCount() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldCount
-}
-
-func (r *Readonly_AudpFec) GetLengthXor() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldLengthXor
-}
-
-func (r *Readonly_AudpFec) GetParity() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldParity) == 0 {
-		return r.fieldParity
-	}
-	dup := make([]byte, len(r.fieldParity))
-	copy(dup, r.fieldParity)
-	return dup
+func (r Readonly_AudpFec) GetParity() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetParity())
 }
 
 // ===== Clone methods for AudpProbe ===== Message ====
@@ -2331,76 +1652,46 @@ func (_ *AudpProbe) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpProbe]()
 }
 
-// ===== Readonly wrapper for AudpProbe ===== Message ====
-type Readonly_AudpProbe struct {
-	protoData    *AudpProbe
-	fieldUdpSize uint32
-	fieldPadding []byte
+// Readonly_AudpProbe is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpProbe struct{ protoData *AudpProbe }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpProbe) ToReadonly() Readonly_AudpProbe {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpProbe) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpProbe) AsReadonly() Readonly_AudpProbe {
+	return Readonly_AudpProbe{protoData: m}
+}
+
+func (r Readonly_AudpProbe) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpProbe) Equal(other Readonly_AudpProbe) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpProbe) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpProbe) ToReadonly() *Readonly_AudpProbe {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpProbe{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpProbe) CloneMessage() *AudpProbe { return r.protoData.Clone() }
+func (r Readonly_AudpProbe) ToMessage() *AudpProbe    { return r.CloneMessage() }
+func (r Readonly_AudpProbe) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpProbe) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AudpProbe) GetUdpSize() uint32 {
+	return r.protoData.GetUdpSize()
 }
 
-func (r *Readonly_AudpProbe) CloneMessage() *AudpProbe {
-	if r == nil {
-		return new(AudpProbe)
-	}
-	return r.protoData.Clone()
-}
-
-func (r *Readonly_AudpProbe) ToMessage() *AudpProbe {
-	return r.CloneMessage()
-}
-
-func (r Readonly_AudpProbe) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_AudpProbe) initFromProto(src *AudpProbe) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldUdpSize = src.GetUdpSize()
-	if v := src.GetPadding(); len(v) != 0 {
-		r.fieldPadding = append([]byte(nil), v...)
-	} else {
-		r.fieldPadding = nil
-	}
-}
-
-func (r *Readonly_AudpProbe) GetUdpSize() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldUdpSize
-}
-
-func (r *Readonly_AudpProbe) GetPadding() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldPadding) == 0 {
-		return r.fieldPadding
-	}
-	dup := make([]byte, len(r.fieldPadding))
-	copy(dup, r.fieldPadding)
-	return dup
+func (r Readonly_AudpProbe) GetPadding() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetPadding())
 }
 
 // ===== Clone methods for AudpPacket ===== Message ====
@@ -2429,234 +1720,61 @@ func (_ *AudpPacket) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[AudpPacket]()
 }
 
-// ===== Readonly wrapper for AudpPacket ===== Message ====
-type Readonly_AudpPacket struct {
-	protoData   *AudpPacket
-	fieldRecord getReadonlyAudpPacket_Record
+// Readonly_AudpPacket is a read-only view. Its zero value represents an absent message.
+type Readonly_AudpPacket struct{ protoData *AudpPacket }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *AudpPacket) ToReadonly() Readonly_AudpPacket {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_AudpPacket) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *AudpPacket) AsReadonly() Readonly_AudpPacket {
+	return Readonly_AudpPacket{protoData: m}
+}
+
+func (r Readonly_AudpPacket) IsNil() bool { return r.protoData == nil }
+func (r Readonly_AudpPacket) Equal(other Readonly_AudpPacket) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_AudpPacket) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *AudpPacket) ToReadonly() *Readonly_AudpPacket {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_AudpPacket{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_AudpPacket) CloneMessage() *AudpPacket { return r.protoData.Clone() }
+func (r Readonly_AudpPacket) ToMessage() *AudpPacket    { return r.CloneMessage() }
+func (r Readonly_AudpPacket) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_AudpPacket) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_AudpPacket) GetData() Readonly_AudpData {
+	return (*AudpData).AsReadonly(r.protoData.GetData())
 }
 
-func (r *Readonly_AudpPacket) CloneMessage() *AudpPacket {
-	if r == nil {
-		return new(AudpPacket)
-	}
-	return r.protoData.Clone()
+func (r Readonly_AudpPacket) GetAckOnly() Readonly_AudpAck {
+	return (*AudpAck).AsReadonly(r.protoData.GetAckOnly())
 }
 
-func (r *Readonly_AudpPacket) ToMessage() *AudpPacket {
-	return r.CloneMessage()
+func (r Readonly_AudpPacket) GetFec() Readonly_AudpFec {
+	return (*AudpFec).AsReadonly(r.protoData.GetFec())
 }
 
-func (r Readonly_AudpPacket) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_AudpPacket) GetProbe() Readonly_AudpProbe {
+	return (*AudpProbe).AsReadonly(r.protoData.GetProbe())
 }
 
-func (r *Readonly_AudpPacket) initFromProto(src *AudpPacket) {
-	if r == nil || src == nil {
-		return
-	}
-	switch v := src.Record.(type) {
-	case *AudpPacket_Data:
-		var inner *Readonly_AudpData
-		if nested := v.Data; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldRecord = &Readonly_AudpPacket_Data{value: inner}
-	case *AudpPacket_AckOnly:
-		var inner *Readonly_AudpAck
-		if nested := v.AckOnly; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldRecord = &Readonly_AudpPacket_AckOnly{value: inner}
-	case *AudpPacket_Fec:
-		var inner *Readonly_AudpFec
-		if nested := v.Fec; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldRecord = &Readonly_AudpPacket_Fec{value: inner}
-	case *AudpPacket_Probe:
-		var inner *Readonly_AudpProbe
-		if nested := v.Probe; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldRecord = &Readonly_AudpPacket_Probe{value: inner}
-	default:
-		r.fieldRecord = nil
-	}
+func (r Readonly_AudpPacket) GetRecordOneofCase() AudpPacket_EnRecordID {
+	return r.protoData.GetRecordOneofCase()
 }
-
-func (r *Readonly_AudpPacket) GetData() *Readonly_AudpData {
-	if r == nil {
-		var zero *Readonly_AudpData
-		return zero
-	}
-	if x, ok := r.fieldRecord.(*Readonly_AudpPacket_Data); ok && x != nil {
-		return x.GetData()
-	}
-	var zero *Readonly_AudpData
-	return zero
-}
-
-func (r *Readonly_AudpPacket) GetAckOnly() *Readonly_AudpAck {
-	if r == nil {
-		var zero *Readonly_AudpAck
-		return zero
-	}
-	if x, ok := r.fieldRecord.(*Readonly_AudpPacket_AckOnly); ok && x != nil {
-		return x.GetAckOnly()
-	}
-	var zero *Readonly_AudpAck
-	return zero
-}
-
-func (r *Readonly_AudpPacket) GetFec() *Readonly_AudpFec {
-	if r == nil {
-		var zero *Readonly_AudpFec
-		return zero
-	}
-	if x, ok := r.fieldRecord.(*Readonly_AudpPacket_Fec); ok && x != nil {
-		return x.GetFec()
-	}
-	var zero *Readonly_AudpFec
-	return zero
-}
-
-func (r *Readonly_AudpPacket) GetProbe() *Readonly_AudpProbe {
-	if r == nil {
-		var zero *Readonly_AudpProbe
-		return zero
-	}
-	if x, ok := r.fieldRecord.(*Readonly_AudpPacket_Probe); ok && x != nil {
-		return x.GetProbe()
-	}
-	var zero *Readonly_AudpProbe
-	return zero
-}
-
-func (r *Readonly_AudpPacket) GetRecordOneofCase() AudpPacket_EnRecordID {
-	if r == nil {
-		return 0
-	}
-	if r.fieldRecord == nil {
-		return AudpPacket_EnRecordID_NONE
-	}
-	return r.fieldRecord.GetAudpPacket_Record()
-}
-
-func (r *Readonly_AudpPacket) GetRecordTypeID() lu.TypeID {
-	if r == nil {
-		return 0
-	}
-	if r.fieldRecord == nil {
-		return 0
-	}
-	return r.fieldRecord.GetTypeIDAudpPacket_Record()
-}
-
-// ===== Readonly interface for AudpPacket Oneof Record ===== Oneof ====
-type getReadonlyAudpPacket_Record interface {
-	GetAudpPacket_Record() AudpPacket_EnRecordID
-	GetTypeIDAudpPacket_Record() lu.TypeID
-}
-
-// ===== Readonly struct for AudpPacket_Data ===== Oneof option ====
-type Readonly_AudpPacket_Data struct {
-	value *Readonly_AudpData
-}
-
-func (r *Readonly_AudpPacket_Data) GetAudpPacket_Record() AudpPacket_EnRecordID {
-	return AudpPacket_EnRecordID_Data
-}
-
-func (r *Readonly_AudpPacket_Data) GetTypeIDAudpPacket_Record() lu.TypeID {
-	return GetTypeIDAudpPacket_Data()
-}
-
-func (r *Readonly_AudpPacket_Data) GetData() *Readonly_AudpData {
-	if r == nil {
-		var zero *Readonly_AudpData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for AudpPacket_AckOnly ===== Oneof option ====
-type Readonly_AudpPacket_AckOnly struct {
-	value *Readonly_AudpAck
-}
-
-func (r *Readonly_AudpPacket_AckOnly) GetAudpPacket_Record() AudpPacket_EnRecordID {
-	return AudpPacket_EnRecordID_AckOnly
-}
-
-func (r *Readonly_AudpPacket_AckOnly) GetTypeIDAudpPacket_Record() lu.TypeID {
-	return GetTypeIDAudpPacket_AckOnly()
-}
-
-func (r *Readonly_AudpPacket_AckOnly) GetAckOnly() *Readonly_AudpAck {
-	if r == nil {
-		var zero *Readonly_AudpAck
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for AudpPacket_Fec ===== Oneof option ====
-type Readonly_AudpPacket_Fec struct {
-	value *Readonly_AudpFec
-}
-
-func (r *Readonly_AudpPacket_Fec) GetAudpPacket_Record() AudpPacket_EnRecordID {
-	return AudpPacket_EnRecordID_Fec
-}
-
-func (r *Readonly_AudpPacket_Fec) GetTypeIDAudpPacket_Record() lu.TypeID {
-	return GetTypeIDAudpPacket_Fec()
-}
-
-func (r *Readonly_AudpPacket_Fec) GetFec() *Readonly_AudpFec {
-	if r == nil {
-		var zero *Readonly_AudpFec
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for AudpPacket_Probe ===== Oneof option ====
-type Readonly_AudpPacket_Probe struct {
-	value *Readonly_AudpProbe
-}
-
-func (r *Readonly_AudpPacket_Probe) GetAudpPacket_Record() AudpPacket_EnRecordID {
-	return AudpPacket_EnRecordID_Probe
-}
-
-func (r *Readonly_AudpPacket_Probe) GetTypeIDAudpPacket_Record() lu.TypeID {
-	return GetTypeIDAudpPacket_Probe()
-}
-
-func (r *Readonly_AudpPacket_Probe) GetProbe() *Readonly_AudpProbe {
-	if r == nil {
-		var zero *Readonly_AudpProbe
-		return zero
-	}
-	return r.value
+func (r Readonly_AudpPacket) GetRecordTypeID() lu.TypeID {
+	return r.protoData.GetRecordTypeID()
 }
 
 // ===== Case Enum for AudpPacket Oneof Record ===== Oneof =====
@@ -2886,245 +2004,98 @@ func (_ *RegisterData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[RegisterData]()
 }
 
-// ===== Readonly wrapper for RegisterData ===== Message ====
-type Readonly_RegisterData struct {
-	protoData                          *RegisterData
-	fieldBusId                         uint64
-	fieldPid                           int32
-	fieldHostname                      string
-	fieldChannels                      []*Readonly_ChannelData
-	fieldSupportedChannelSchema        []string
-	fieldSupportedCompressionAlgorithm []ATBUS_COMPRESSION_ALGORITHM_TYPE
-	fieldFlags                         uint32
-	fieldAccessKey                     *Readonly_AccessData
-	fieldHashCode                      string
-	fieldCryptoHandshake               *Readonly_CryptoHandshakeData
-	fieldScope                         string
-	fieldNamespaceName                 string
-	fieldLabels                        map[string]string
-	fieldAudp                          *Readonly_AudpTransportParameters
-	fieldAudpHandshake                 *Readonly_AudpRegistration
+// Readonly_RegisterData is a read-only view. Its zero value represents an absent message.
+type Readonly_RegisterData struct{ protoData *RegisterData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *RegisterData) ToReadonly() Readonly_RegisterData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_RegisterData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *RegisterData) AsReadonly() Readonly_RegisterData {
+	return Readonly_RegisterData{protoData: m}
+}
+
+func (r Readonly_RegisterData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_RegisterData) Equal(other Readonly_RegisterData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_RegisterData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *RegisterData) ToReadonly() *Readonly_RegisterData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_RegisterData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_RegisterData) CloneMessage() *RegisterData { return r.protoData.Clone() }
+func (r Readonly_RegisterData) ToMessage() *RegisterData    { return r.CloneMessage() }
+func (r Readonly_RegisterData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_RegisterData) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_RegisterData) GetBusId() uint64 {
+	return r.protoData.GetBusId()
 }
 
-func (r *Readonly_RegisterData) CloneMessage() *RegisterData {
-	if r == nil {
-		return new(RegisterData)
-	}
-	return r.protoData.Clone()
+func (r Readonly_RegisterData) GetPid() int32 {
+	return r.protoData.GetPid()
 }
 
-func (r *Readonly_RegisterData) ToMessage() *RegisterData {
-	return r.CloneMessage()
+func (r Readonly_RegisterData) GetHostname() string {
+	return r.protoData.GetHostname()
 }
 
-func (r Readonly_RegisterData) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_RegisterData) GetChannels() ReadonlySliceView[*ChannelData, Readonly_ChannelData] {
+	return ReadonlySliceView[*ChannelData, Readonly_ChannelData]{data: r.protoData.GetChannels(), view: (*ChannelData).AsReadonly}
 }
 
-func (r *Readonly_RegisterData) initFromProto(src *RegisterData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldBusId = src.GetBusId()
-	r.fieldPid = src.GetPid()
-	r.fieldHostname = src.GetHostname()
-	if v := src.GetChannels(); len(v) != 0 {
-		out := make([]*Readonly_ChannelData, 0, len(v))
-		for _, item := range v {
-			if item == nil {
-				out = append(out, nil)
-				continue
-			}
-			out = append(out, item.ToReadonly())
-		}
-		r.fieldChannels = out
-	} else {
-		r.fieldChannels = nil
-	}
-	if v := src.GetSupportedChannelSchema(); len(v) != 0 {
-		copied := make([]string, len(v))
-		copy(copied, v)
-		r.fieldSupportedChannelSchema = copied
-	} else {
-		r.fieldSupportedChannelSchema = nil
-	}
-	if v := src.GetSupportedCompressionAlgorithm(); len(v) != 0 {
-		copied := make([]ATBUS_COMPRESSION_ALGORITHM_TYPE, len(v))
-		copy(copied, v)
-		r.fieldSupportedCompressionAlgorithm = copied
-	} else {
-		r.fieldSupportedCompressionAlgorithm = nil
-	}
-	r.fieldFlags = src.GetFlags()
-	if v := src.GetAccessKey(); v != nil {
-		r.fieldAccessKey = v.ToReadonly()
-	} else {
-		r.fieldAccessKey = nil
-	}
-	r.fieldHashCode = src.GetHashCode()
-	if v := src.GetCryptoHandshake(); v != nil {
-		r.fieldCryptoHandshake = v.ToReadonly()
-	} else {
-		r.fieldCryptoHandshake = nil
-	}
-	r.fieldScope = src.GetScope()
-	r.fieldNamespaceName = src.GetNamespaceName()
-	if v := src.GetLabels(); len(v) != 0 {
-		copied := make(map[string]string, len(v))
-		for mk, mv := range v {
-			copied[mk] = mv
-		}
-		r.fieldLabels = copied
-	} else {
-		r.fieldLabels = nil
-	}
-	if v := src.GetAudp(); v != nil {
-		r.fieldAudp = v.ToReadonly()
-	} else {
-		r.fieldAudp = nil
-	}
-	if v := src.GetAudpHandshake(); v != nil {
-		r.fieldAudpHandshake = v.ToReadonly()
-	} else {
-		r.fieldAudpHandshake = nil
-	}
+func (r Readonly_RegisterData) GetSupportedChannelSchema() ReadonlySlice[string] {
+	return ReadonlySlice[string]{data: r.protoData.GetSupportedChannelSchema(), view: readonlyScalar[string]}
 }
 
-func (r *Readonly_RegisterData) GetBusId() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldBusId
+func (r Readonly_RegisterData) GetSupportedCompressionAlgorithm() ReadonlySlice[ATBUS_COMPRESSION_ALGORITHM_TYPE] {
+	return ReadonlySlice[ATBUS_COMPRESSION_ALGORITHM_TYPE]{data: r.protoData.GetSupportedCompressionAlgorithm(), view: readonlyScalar[ATBUS_COMPRESSION_ALGORITHM_TYPE]}
 }
 
-func (r *Readonly_RegisterData) GetPid() int32 {
-	if r == nil {
-		var zero int32
-		return zero
-	}
-	return r.fieldPid
+func (r Readonly_RegisterData) GetFlags() uint32 {
+	return r.protoData.GetFlags()
 }
 
-func (r *Readonly_RegisterData) GetHostname() string {
-	if r == nil {
-		var zero string
-		return zero
-	}
-	return r.fieldHostname
+func (r Readonly_RegisterData) GetAccessKey() Readonly_AccessData {
+	return (*AccessData).AsReadonly(r.protoData.GetAccessKey())
 }
 
-func (r *Readonly_RegisterData) GetChannels() []*Readonly_ChannelData {
-	if r == nil {
-		var zero []*Readonly_ChannelData
-		return zero
-	}
-	return r.fieldChannels
+func (r Readonly_RegisterData) GetHashCode() string {
+	return r.protoData.GetHashCode()
 }
 
-func (r *Readonly_RegisterData) GetSupportedChannelSchema() []string {
-	if r == nil {
-		var zero []string
-		return zero
-	}
-	return r.fieldSupportedChannelSchema
+func (r Readonly_RegisterData) GetCryptoHandshake() Readonly_CryptoHandshakeData {
+	return (*CryptoHandshakeData).AsReadonly(r.protoData.GetCryptoHandshake())
 }
 
-func (r *Readonly_RegisterData) GetSupportedCompressionAlgorithm() []ATBUS_COMPRESSION_ALGORITHM_TYPE {
-	if r == nil {
-		var zero []ATBUS_COMPRESSION_ALGORITHM_TYPE
-		return zero
-	}
-	return r.fieldSupportedCompressionAlgorithm
+func (r Readonly_RegisterData) GetScope() string {
+	return r.protoData.GetScope()
 }
 
-func (r *Readonly_RegisterData) GetFlags() uint32 {
-	if r == nil {
-		var zero uint32
-		return zero
-	}
-	return r.fieldFlags
+func (r Readonly_RegisterData) GetNamespaceName() string {
+	return r.protoData.GetNamespaceName()
 }
 
-func (r *Readonly_RegisterData) GetAccessKey() *Readonly_AccessData {
-	if r == nil {
-		var zero *Readonly_AccessData
-		return zero
-	}
-	return r.fieldAccessKey
+func (r Readonly_RegisterData) GetLabels() ReadonlyMap[string, string] {
+	return ReadonlyMap[string, string]{data: r.protoData.GetLabels(), view: readonlyScalar[string]}
 }
 
-func (r *Readonly_RegisterData) GetHashCode() string {
-	if r == nil {
-		var zero string
-		return zero
-	}
-	return r.fieldHashCode
+func (r Readonly_RegisterData) GetAudp() Readonly_AudpTransportParameters {
+	return (*AudpTransportParameters).AsReadonly(r.protoData.GetAudp())
 }
 
-func (r *Readonly_RegisterData) GetCryptoHandshake() *Readonly_CryptoHandshakeData {
-	if r == nil {
-		var zero *Readonly_CryptoHandshakeData
-		return zero
-	}
-	return r.fieldCryptoHandshake
-}
-
-func (r *Readonly_RegisterData) GetScope() string {
-	if r == nil {
-		var zero string
-		return zero
-	}
-	return r.fieldScope
-}
-
-func (r *Readonly_RegisterData) GetNamespaceName() string {
-	if r == nil {
-		var zero string
-		return zero
-	}
-	return r.fieldNamespaceName
-}
-
-func (r *Readonly_RegisterData) GetLabels() map[string]string {
-	if r == nil {
-		var zero map[string]string
-		return zero
-	}
-	return r.fieldLabels
-}
-
-func (r *Readonly_RegisterData) GetAudp() *Readonly_AudpTransportParameters {
-	if r == nil {
-		var zero *Readonly_AudpTransportParameters
-		return zero
-	}
-	return r.fieldAudp
-}
-
-func (r *Readonly_RegisterData) GetAudpHandshake() *Readonly_AudpRegistration {
-	if r == nil {
-		var zero *Readonly_AudpRegistration
-		return zero
-	}
-	return r.fieldAudpHandshake
+func (r Readonly_RegisterData) GetAudpHandshake() Readonly_AudpRegistration {
+	return (*AudpRegistration).AsReadonly(r.protoData.GetAudpHandshake())
 }
 
 // ===== Mutable methods for RegisterData ===== Repeated =====
@@ -3356,57 +2327,44 @@ func (_ *HandshakeConfirmData) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[HandshakeConfirmData]()
 }
 
-// ===== Readonly wrapper for HandshakeConfirmData ===== Message ====
-type Readonly_HandshakeConfirmData struct {
-	protoData     *HandshakeConfirmData
-	fieldSequence uint64
+// Readonly_HandshakeConfirmData is a read-only view. Its zero value represents an absent message.
+type Readonly_HandshakeConfirmData struct{ protoData *HandshakeConfirmData }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *HandshakeConfirmData) ToReadonly() Readonly_HandshakeConfirmData {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_HandshakeConfirmData) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *HandshakeConfirmData) AsReadonly() Readonly_HandshakeConfirmData {
+	return Readonly_HandshakeConfirmData{protoData: m}
+}
+
+func (r Readonly_HandshakeConfirmData) IsNil() bool { return r.protoData == nil }
+func (r Readonly_HandshakeConfirmData) Equal(other Readonly_HandshakeConfirmData) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_HandshakeConfirmData) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *HandshakeConfirmData) ToReadonly() *Readonly_HandshakeConfirmData {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_HandshakeConfirmData{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
-}
-
-func (r *Readonly_HandshakeConfirmData) CloneMessage() *HandshakeConfirmData {
-	if r == nil {
-		return new(HandshakeConfirmData)
-	}
+func (r Readonly_HandshakeConfirmData) CloneMessage() *HandshakeConfirmData {
 	return r.protoData.Clone()
 }
-
-func (r *Readonly_HandshakeConfirmData) ToMessage() *HandshakeConfirmData {
-	return r.CloneMessage()
+func (r Readonly_HandshakeConfirmData) ToMessage() *HandshakeConfirmData { return r.CloneMessage() }
+func (r Readonly_HandshakeConfirmData) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
 }
+func (r Readonly_HandshakeConfirmData) LogValue() slog.Value { return r.protoData.LogValue() }
 
-func (r Readonly_HandshakeConfirmData) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_HandshakeConfirmData) initFromProto(src *HandshakeConfirmData) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldSequence = src.GetSequence()
-}
-
-func (r *Readonly_HandshakeConfirmData) GetSequence() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldSequence
+func (r Readonly_HandshakeConfirmData) GetSequence() uint64 {
+	return r.protoData.GetSequence()
 }
 
 // ===== Clone methods for MessageHeadCrypto ===== Message ====
@@ -3435,95 +2393,50 @@ func (_ *MessageHeadCrypto) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[MessageHeadCrypto]()
 }
 
-// ===== Readonly wrapper for MessageHeadCrypto ===== Message ====
-type Readonly_MessageHeadCrypto struct {
-	protoData      *MessageHeadCrypto
-	fieldAlgorithm ATBUS_CRYPTO_ALGORITHM_TYPE
-	fieldIv        []byte
-	fieldAad       []byte
+// Readonly_MessageHeadCrypto is a read-only view. Its zero value represents an absent message.
+type Readonly_MessageHeadCrypto struct{ protoData *MessageHeadCrypto }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *MessageHeadCrypto) ToReadonly() Readonly_MessageHeadCrypto {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_MessageHeadCrypto) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *MessageHeadCrypto) AsReadonly() Readonly_MessageHeadCrypto {
+	return Readonly_MessageHeadCrypto{protoData: m}
+}
+
+func (r Readonly_MessageHeadCrypto) IsNil() bool { return r.protoData == nil }
+func (r Readonly_MessageHeadCrypto) Equal(other Readonly_MessageHeadCrypto) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_MessageHeadCrypto) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *MessageHeadCrypto) ToReadonly() *Readonly_MessageHeadCrypto {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_MessageHeadCrypto{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_MessageHeadCrypto) CloneMessage() *MessageHeadCrypto { return r.protoData.Clone() }
+func (r Readonly_MessageHeadCrypto) ToMessage() *MessageHeadCrypto    { return r.CloneMessage() }
+func (r Readonly_MessageHeadCrypto) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_MessageHeadCrypto) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_MessageHeadCrypto) GetAlgorithm() ATBUS_CRYPTO_ALGORITHM_TYPE {
+	return r.protoData.GetAlgorithm()
 }
 
-func (r *Readonly_MessageHeadCrypto) CloneMessage() *MessageHeadCrypto {
-	if r == nil {
-		return new(MessageHeadCrypto)
-	}
-	return r.protoData.Clone()
+func (r Readonly_MessageHeadCrypto) GetIv() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetIv())
 }
 
-func (r *Readonly_MessageHeadCrypto) ToMessage() *MessageHeadCrypto {
-	return r.CloneMessage()
-}
-
-func (r Readonly_MessageHeadCrypto) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_MessageHeadCrypto) initFromProto(src *MessageHeadCrypto) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldAlgorithm = src.GetAlgorithm()
-	if v := src.GetIv(); len(v) != 0 {
-		r.fieldIv = append([]byte(nil), v...)
-	} else {
-		r.fieldIv = nil
-	}
-	if v := src.GetAad(); len(v) != 0 {
-		r.fieldAad = append([]byte(nil), v...)
-	} else {
-		r.fieldAad = nil
-	}
-}
-
-func (r *Readonly_MessageHeadCrypto) GetAlgorithm() ATBUS_CRYPTO_ALGORITHM_TYPE {
-	if r == nil {
-		var zero ATBUS_CRYPTO_ALGORITHM_TYPE
-		return zero
-	}
-	return r.fieldAlgorithm
-}
-
-func (r *Readonly_MessageHeadCrypto) GetIv() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldIv) == 0 {
-		return r.fieldIv
-	}
-	dup := make([]byte, len(r.fieldIv))
-	copy(dup, r.fieldIv)
-	return dup
-}
-
-func (r *Readonly_MessageHeadCrypto) GetAad() []byte {
-	if r == nil {
-		var zero []byte
-		return zero
-	}
-	if len(r.fieldAad) == 0 {
-		return r.fieldAad
-	}
-	dup := make([]byte, len(r.fieldAad))
-	copy(dup, r.fieldAad)
-	return dup
+func (r Readonly_MessageHeadCrypto) GetAad() ReadonlySlice[byte] {
+	return readonlyBytes(r.protoData.GetAad())
 }
 
 // ===== Clone methods for MessageHeadCompression ===== Message ====
@@ -3552,67 +2465,48 @@ func (_ *MessageHeadCompression) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[MessageHeadCompression]()
 }
 
-// ===== Readonly wrapper for MessageHeadCompression ===== Message ====
-type Readonly_MessageHeadCompression struct {
-	protoData         *MessageHeadCompression
-	fieldType         ATBUS_COMPRESSION_ALGORITHM_TYPE
-	fieldOriginalSize uint64
+// Readonly_MessageHeadCompression is a read-only view. Its zero value represents an absent message.
+type Readonly_MessageHeadCompression struct{ protoData *MessageHeadCompression }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *MessageHeadCompression) ToReadonly() Readonly_MessageHeadCompression {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_MessageHeadCompression) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *MessageHeadCompression) AsReadonly() Readonly_MessageHeadCompression {
+	return Readonly_MessageHeadCompression{protoData: m}
+}
+
+func (r Readonly_MessageHeadCompression) IsNil() bool { return r.protoData == nil }
+func (r Readonly_MessageHeadCompression) Equal(other Readonly_MessageHeadCompression) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_MessageHeadCompression) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *MessageHeadCompression) ToReadonly() *Readonly_MessageHeadCompression {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_MessageHeadCompression{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
-}
-
-func (r *Readonly_MessageHeadCompression) CloneMessage() *MessageHeadCompression {
-	if r == nil {
-		return new(MessageHeadCompression)
-	}
+func (r Readonly_MessageHeadCompression) CloneMessage() *MessageHeadCompression {
 	return r.protoData.Clone()
 }
+func (r Readonly_MessageHeadCompression) ToMessage() *MessageHeadCompression { return r.CloneMessage() }
+func (r Readonly_MessageHeadCompression) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_MessageHeadCompression) LogValue() slog.Value { return r.protoData.LogValue() }
 
-func (r *Readonly_MessageHeadCompression) ToMessage() *MessageHeadCompression {
-	return r.CloneMessage()
+func (r Readonly_MessageHeadCompression) GetType() ATBUS_COMPRESSION_ALGORITHM_TYPE {
+	return r.protoData.GetType()
 }
 
-func (r Readonly_MessageHeadCompression) LogValue() slog.Value {
-	return r.protoData.LogValue()
-}
-
-func (r *Readonly_MessageHeadCompression) initFromProto(src *MessageHeadCompression) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldType = src.GetType()
-	r.fieldOriginalSize = src.GetOriginalSize()
-}
-
-func (r *Readonly_MessageHeadCompression) GetType() ATBUS_COMPRESSION_ALGORITHM_TYPE {
-	if r == nil {
-		var zero ATBUS_COMPRESSION_ALGORITHM_TYPE
-		return zero
-	}
-	return r.fieldType
-}
-
-func (r *Readonly_MessageHeadCompression) GetOriginalSize() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldOriginalSize
+func (r Readonly_MessageHeadCompression) GetOriginalSize() uint64 {
+	return r.protoData.GetOriginalSize()
 }
 
 // ===== Clone methods for MessageHead ===== Message ====
@@ -3641,149 +2535,74 @@ func (_ *MessageHead) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[MessageHead]()
 }
 
-// ===== Readonly wrapper for MessageHead ===== Message ====
-type Readonly_MessageHead struct {
-	protoData        *MessageHead
-	fieldVersion     int32
-	fieldType        int32
-	fieldResultCode  int32
-	fieldSequence    uint64
-	fieldSourceBusId uint64
-	fieldCrypto      *Readonly_MessageHeadCrypto
-	fieldCompression *Readonly_MessageHeadCompression
-	fieldBodySize    uint64
-	fieldAudp        *Readonly_AudpLongHeader
+// Readonly_MessageHead is a read-only view. Its zero value represents an absent message.
+type Readonly_MessageHead struct{ protoData *MessageHead }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *MessageHead) ToReadonly() Readonly_MessageHead {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_MessageHead) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *MessageHead) AsReadonly() Readonly_MessageHead {
+	return Readonly_MessageHead{protoData: m}
+}
+
+func (r Readonly_MessageHead) IsNil() bool { return r.protoData == nil }
+func (r Readonly_MessageHead) Equal(other Readonly_MessageHead) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_MessageHead) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *MessageHead) ToReadonly() *Readonly_MessageHead {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_MessageHead{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_MessageHead) CloneMessage() *MessageHead { return r.protoData.Clone() }
+func (r Readonly_MessageHead) ToMessage() *MessageHead    { return r.CloneMessage() }
+func (r Readonly_MessageHead) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_MessageHead) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_MessageHead) GetVersion() int32 {
+	return r.protoData.GetVersion()
 }
 
-func (r *Readonly_MessageHead) CloneMessage() *MessageHead {
-	if r == nil {
-		return new(MessageHead)
-	}
-	return r.protoData.Clone()
+func (r Readonly_MessageHead) GetType() int32 {
+	return r.protoData.GetType()
 }
 
-func (r *Readonly_MessageHead) ToMessage() *MessageHead {
-	return r.CloneMessage()
+func (r Readonly_MessageHead) GetResultCode() int32 {
+	return r.protoData.GetResultCode()
 }
 
-func (r Readonly_MessageHead) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_MessageHead) GetSequence() uint64 {
+	return r.protoData.GetSequence()
 }
 
-func (r *Readonly_MessageHead) initFromProto(src *MessageHead) {
-	if r == nil || src == nil {
-		return
-	}
-	r.fieldVersion = src.GetVersion()
-	r.fieldType = src.GetType()
-	r.fieldResultCode = src.GetResultCode()
-	r.fieldSequence = src.GetSequence()
-	r.fieldSourceBusId = src.GetSourceBusId()
-	if v := src.GetCrypto(); v != nil {
-		r.fieldCrypto = v.ToReadonly()
-	} else {
-		r.fieldCrypto = nil
-	}
-	if v := src.GetCompression(); v != nil {
-		r.fieldCompression = v.ToReadonly()
-	} else {
-		r.fieldCompression = nil
-	}
-	r.fieldBodySize = src.GetBodySize()
-	if v := src.GetAudp(); v != nil {
-		r.fieldAudp = v.ToReadonly()
-	} else {
-		r.fieldAudp = nil
-	}
+func (r Readonly_MessageHead) GetSourceBusId() uint64 {
+	return r.protoData.GetSourceBusId()
 }
 
-func (r *Readonly_MessageHead) GetVersion() int32 {
-	if r == nil {
-		var zero int32
-		return zero
-	}
-	return r.fieldVersion
+func (r Readonly_MessageHead) GetCrypto() Readonly_MessageHeadCrypto {
+	return (*MessageHeadCrypto).AsReadonly(r.protoData.GetCrypto())
 }
 
-func (r *Readonly_MessageHead) GetType() int32 {
-	if r == nil {
-		var zero int32
-		return zero
-	}
-	return r.fieldType
+func (r Readonly_MessageHead) GetCompression() Readonly_MessageHeadCompression {
+	return (*MessageHeadCompression).AsReadonly(r.protoData.GetCompression())
 }
 
-func (r *Readonly_MessageHead) GetResultCode() int32 {
-	if r == nil {
-		var zero int32
-		return zero
-	}
-	return r.fieldResultCode
+func (r Readonly_MessageHead) GetBodySize() uint64 {
+	return r.protoData.GetBodySize()
 }
 
-func (r *Readonly_MessageHead) GetSequence() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldSequence
-}
-
-func (r *Readonly_MessageHead) GetSourceBusId() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldSourceBusId
-}
-
-func (r *Readonly_MessageHead) GetCrypto() *Readonly_MessageHeadCrypto {
-	if r == nil {
-		var zero *Readonly_MessageHeadCrypto
-		return zero
-	}
-	return r.fieldCrypto
-}
-
-func (r *Readonly_MessageHead) GetCompression() *Readonly_MessageHeadCompression {
-	if r == nil {
-		var zero *Readonly_MessageHeadCompression
-		return zero
-	}
-	return r.fieldCompression
-}
-
-func (r *Readonly_MessageHead) GetBodySize() uint64 {
-	if r == nil {
-		var zero uint64
-		return zero
-	}
-	return r.fieldBodySize
-}
-
-func (r *Readonly_MessageHead) GetAudp() *Readonly_AudpLongHeader {
-	if r == nil {
-		var zero *Readonly_AudpLongHeader
-		return zero
-	}
-	return r.fieldAudp
+func (r Readonly_MessageHead) GetAudp() Readonly_AudpLongHeader {
+	return (*AudpLongHeader).AsReadonly(r.protoData.GetAudp())
 }
 
 // ===== Mutable methods for MessageHead ===== Message =====
@@ -3836,468 +2655,85 @@ func (_ *MessageBody) GetTypeID() lu.TypeID {
 	return lu.GetTypeIDOf[MessageBody]()
 }
 
-// ===== Readonly wrapper for MessageBody ===== Message ====
-type Readonly_MessageBody struct {
-	protoData        *MessageBody
-	fieldMessageType getReadonlyMessageBody_MessageType
+// Readonly_MessageBody is a read-only view. Its zero value represents an absent message.
+type Readonly_MessageBody struct{ protoData *MessageBody }
+
+// ToReadonly makes an independent snapshot of the message.
+func (m *MessageBody) ToReadonly() Readonly_MessageBody {
+	return proto.CloneOf(m).AsReadonly()
 }
 
-func (r *Readonly_MessageBody) ReadonlyProtoReflect() innerFile_libatbus_protocol_protoReadonlyMessage {
-	if r == nil || r.protoData == nil {
+// AsReadonly borrows the message without copying. The owner must never mutate
+// the message or its nested data while the view is in use.
+func (m *MessageBody) AsReadonly() Readonly_MessageBody {
+	return Readonly_MessageBody{protoData: m}
+}
+
+func (r Readonly_MessageBody) IsNil() bool { return r.protoData == nil }
+func (r Readonly_MessageBody) Equal(other Readonly_MessageBody) bool {
+	return r == other || proto.Equal(r.protoData, other.protoData)
+}
+
+// ReadonlyProtoReflect reflects a detached copy. Reflection permits mutation.
+func (r Readonly_MessageBody) ReadonlyProtoReflect() protoreflect.Message {
+	if r.IsNil() {
 		return nil
 	}
-	return r.protoData.ProtoReflect()
+	return r.CloneMessage().ProtoReflect()
 }
 
-func (m *MessageBody) ToReadonly() *Readonly_MessageBody {
-	if m == nil {
-		return nil
-	}
-	clone := m.Clone()
-	ro := &Readonly_MessageBody{protoData: clone}
-	ro.initFromProto(clone)
-	return ro
+func (r Readonly_MessageBody) CloneMessage() *MessageBody { return r.protoData.Clone() }
+func (r Readonly_MessageBody) ToMessage() *MessageBody    { return r.CloneMessage() }
+func (r Readonly_MessageBody) MarshalProtoJSON(opts protojson.MarshalOptions) ([]byte, error) {
+	return opts.Marshal(r.protoData)
+}
+func (r Readonly_MessageBody) LogValue() slog.Value { return r.protoData.LogValue() }
+
+func (r Readonly_MessageBody) GetCustomCommandReq() Readonly_CustomCommandData {
+	return (*CustomCommandData).AsReadonly(r.protoData.GetCustomCommandReq())
 }
 
-func (r *Readonly_MessageBody) CloneMessage() *MessageBody {
-	if r == nil {
-		return new(MessageBody)
-	}
-	return r.protoData.Clone()
+func (r Readonly_MessageBody) GetCustomCommandRsp() Readonly_CustomCommandData {
+	return (*CustomCommandData).AsReadonly(r.protoData.GetCustomCommandRsp())
 }
 
-func (r *Readonly_MessageBody) ToMessage() *MessageBody {
-	return r.CloneMessage()
+func (r Readonly_MessageBody) GetDataTransformReq() Readonly_ForwardData {
+	return (*ForwardData).AsReadonly(r.protoData.GetDataTransformReq())
 }
 
-func (r Readonly_MessageBody) LogValue() slog.Value {
-	return r.protoData.LogValue()
+func (r Readonly_MessageBody) GetDataTransformRsp() Readonly_ForwardData {
+	return (*ForwardData).AsReadonly(r.protoData.GetDataTransformRsp())
 }
 
-func (r *Readonly_MessageBody) initFromProto(src *MessageBody) {
-	if r == nil || src == nil {
-		return
-	}
-	switch v := src.MessageType.(type) {
-	case *MessageBody_CustomCommandReq:
-		var inner *Readonly_CustomCommandData
-		if nested := v.CustomCommandReq; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_CustomCommandReq{value: inner}
-	case *MessageBody_CustomCommandRsp:
-		var inner *Readonly_CustomCommandData
-		if nested := v.CustomCommandRsp; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_CustomCommandRsp{value: inner}
-	case *MessageBody_DataTransformReq:
-		var inner *Readonly_ForwardData
-		if nested := v.DataTransformReq; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_DataTransformReq{value: inner}
-	case *MessageBody_DataTransformRsp:
-		var inner *Readonly_ForwardData
-		if nested := v.DataTransformRsp; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_DataTransformRsp{value: inner}
-	case *MessageBody_NodeRegisterReq:
-		var inner *Readonly_RegisterData
-		if nested := v.NodeRegisterReq; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_NodeRegisterReq{value: inner}
-	case *MessageBody_NodeRegisterRsp:
-		var inner *Readonly_RegisterData
-		if nested := v.NodeRegisterRsp; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_NodeRegisterRsp{value: inner}
-	case *MessageBody_NodePingReq:
-		var inner *Readonly_PingData
-		if nested := v.NodePingReq; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_NodePingReq{value: inner}
-	case *MessageBody_NodePongRsp:
-		var inner *Readonly_PingData
-		if nested := v.NodePongRsp; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_NodePongRsp{value: inner}
-	case *MessageBody_HandshakeConfirm:
-		var inner *Readonly_HandshakeConfirmData
-		if nested := v.HandshakeConfirm; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_HandshakeConfirm{value: inner}
-	case *MessageBody_AudpPacketData:
-		var inner *Readonly_AudpPacket
-		if nested := v.AudpPacketData; nested != nil {
-			inner = nested.ToReadonly()
-		}
-		r.fieldMessageType = &Readonly_MessageBody_AudpPacketData{value: inner}
-	default:
-		r.fieldMessageType = nil
-	}
+func (r Readonly_MessageBody) GetNodeRegisterReq() Readonly_RegisterData {
+	return (*RegisterData).AsReadonly(r.protoData.GetNodeRegisterReq())
 }
 
-func (r *Readonly_MessageBody) GetCustomCommandReq() *Readonly_CustomCommandData {
-	if r == nil {
-		var zero *Readonly_CustomCommandData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_CustomCommandReq); ok && x != nil {
-		return x.GetCustomCommandReq()
-	}
-	var zero *Readonly_CustomCommandData
-	return zero
+func (r Readonly_MessageBody) GetNodeRegisterRsp() Readonly_RegisterData {
+	return (*RegisterData).AsReadonly(r.protoData.GetNodeRegisterRsp())
 }
 
-func (r *Readonly_MessageBody) GetCustomCommandRsp() *Readonly_CustomCommandData {
-	if r == nil {
-		var zero *Readonly_CustomCommandData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_CustomCommandRsp); ok && x != nil {
-		return x.GetCustomCommandRsp()
-	}
-	var zero *Readonly_CustomCommandData
-	return zero
+func (r Readonly_MessageBody) GetNodePingReq() Readonly_PingData {
+	return (*PingData).AsReadonly(r.protoData.GetNodePingReq())
 }
 
-func (r *Readonly_MessageBody) GetDataTransformReq() *Readonly_ForwardData {
-	if r == nil {
-		var zero *Readonly_ForwardData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_DataTransformReq); ok && x != nil {
-		return x.GetDataTransformReq()
-	}
-	var zero *Readonly_ForwardData
-	return zero
+func (r Readonly_MessageBody) GetNodePongRsp() Readonly_PingData {
+	return (*PingData).AsReadonly(r.protoData.GetNodePongRsp())
 }
 
-func (r *Readonly_MessageBody) GetDataTransformRsp() *Readonly_ForwardData {
-	if r == nil {
-		var zero *Readonly_ForwardData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_DataTransformRsp); ok && x != nil {
-		return x.GetDataTransformRsp()
-	}
-	var zero *Readonly_ForwardData
-	return zero
+func (r Readonly_MessageBody) GetHandshakeConfirm() Readonly_HandshakeConfirmData {
+	return (*HandshakeConfirmData).AsReadonly(r.protoData.GetHandshakeConfirm())
 }
 
-func (r *Readonly_MessageBody) GetNodeRegisterReq() *Readonly_RegisterData {
-	if r == nil {
-		var zero *Readonly_RegisterData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_NodeRegisterReq); ok && x != nil {
-		return x.GetNodeRegisterReq()
-	}
-	var zero *Readonly_RegisterData
-	return zero
+func (r Readonly_MessageBody) GetAudpPacketData() Readonly_AudpPacket {
+	return (*AudpPacket).AsReadonly(r.protoData.GetAudpPacketData())
 }
 
-func (r *Readonly_MessageBody) GetNodeRegisterRsp() *Readonly_RegisterData {
-	if r == nil {
-		var zero *Readonly_RegisterData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_NodeRegisterRsp); ok && x != nil {
-		return x.GetNodeRegisterRsp()
-	}
-	var zero *Readonly_RegisterData
-	return zero
+func (r Readonly_MessageBody) GetMessageTypeOneofCase() MessageBody_EnMessageTypeID {
+	return r.protoData.GetMessageTypeOneofCase()
 }
-
-func (r *Readonly_MessageBody) GetNodePingReq() *Readonly_PingData {
-	if r == nil {
-		var zero *Readonly_PingData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_NodePingReq); ok && x != nil {
-		return x.GetNodePingReq()
-	}
-	var zero *Readonly_PingData
-	return zero
-}
-
-func (r *Readonly_MessageBody) GetNodePongRsp() *Readonly_PingData {
-	if r == nil {
-		var zero *Readonly_PingData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_NodePongRsp); ok && x != nil {
-		return x.GetNodePongRsp()
-	}
-	var zero *Readonly_PingData
-	return zero
-}
-
-func (r *Readonly_MessageBody) GetHandshakeConfirm() *Readonly_HandshakeConfirmData {
-	if r == nil {
-		var zero *Readonly_HandshakeConfirmData
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_HandshakeConfirm); ok && x != nil {
-		return x.GetHandshakeConfirm()
-	}
-	var zero *Readonly_HandshakeConfirmData
-	return zero
-}
-
-func (r *Readonly_MessageBody) GetAudpPacketData() *Readonly_AudpPacket {
-	if r == nil {
-		var zero *Readonly_AudpPacket
-		return zero
-	}
-	if x, ok := r.fieldMessageType.(*Readonly_MessageBody_AudpPacketData); ok && x != nil {
-		return x.GetAudpPacketData()
-	}
-	var zero *Readonly_AudpPacket
-	return zero
-}
-
-func (r *Readonly_MessageBody) GetMessageTypeOneofCase() MessageBody_EnMessageTypeID {
-	if r == nil {
-		return 0
-	}
-	if r.fieldMessageType == nil {
-		return MessageBody_EnMessageTypeID_NONE
-	}
-	return r.fieldMessageType.GetMessageBody_MessageType()
-}
-
-func (r *Readonly_MessageBody) GetMessageTypeTypeID() lu.TypeID {
-	if r == nil {
-		return 0
-	}
-	if r.fieldMessageType == nil {
-		return 0
-	}
-	return r.fieldMessageType.GetTypeIDMessageBody_MessageType()
-}
-
-// ===== Readonly interface for MessageBody Oneof MessageType ===== Oneof ====
-type getReadonlyMessageBody_MessageType interface {
-	GetMessageBody_MessageType() MessageBody_EnMessageTypeID
-	GetTypeIDMessageBody_MessageType() lu.TypeID
-}
-
-// ===== Readonly struct for MessageBody_CustomCommandReq ===== Oneof option ====
-type Readonly_MessageBody_CustomCommandReq struct {
-	value *Readonly_CustomCommandData
-}
-
-func (r *Readonly_MessageBody_CustomCommandReq) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_CustomCommandReq
-}
-
-func (r *Readonly_MessageBody_CustomCommandReq) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_CustomCommandReq()
-}
-
-func (r *Readonly_MessageBody_CustomCommandReq) GetCustomCommandReq() *Readonly_CustomCommandData {
-	if r == nil {
-		var zero *Readonly_CustomCommandData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_CustomCommandRsp ===== Oneof option ====
-type Readonly_MessageBody_CustomCommandRsp struct {
-	value *Readonly_CustomCommandData
-}
-
-func (r *Readonly_MessageBody_CustomCommandRsp) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_CustomCommandRsp
-}
-
-func (r *Readonly_MessageBody_CustomCommandRsp) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_CustomCommandRsp()
-}
-
-func (r *Readonly_MessageBody_CustomCommandRsp) GetCustomCommandRsp() *Readonly_CustomCommandData {
-	if r == nil {
-		var zero *Readonly_CustomCommandData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_DataTransformReq ===== Oneof option ====
-type Readonly_MessageBody_DataTransformReq struct {
-	value *Readonly_ForwardData
-}
-
-func (r *Readonly_MessageBody_DataTransformReq) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_DataTransformReq
-}
-
-func (r *Readonly_MessageBody_DataTransformReq) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_DataTransformReq()
-}
-
-func (r *Readonly_MessageBody_DataTransformReq) GetDataTransformReq() *Readonly_ForwardData {
-	if r == nil {
-		var zero *Readonly_ForwardData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_DataTransformRsp ===== Oneof option ====
-type Readonly_MessageBody_DataTransformRsp struct {
-	value *Readonly_ForwardData
-}
-
-func (r *Readonly_MessageBody_DataTransformRsp) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_DataTransformRsp
-}
-
-func (r *Readonly_MessageBody_DataTransformRsp) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_DataTransformRsp()
-}
-
-func (r *Readonly_MessageBody_DataTransformRsp) GetDataTransformRsp() *Readonly_ForwardData {
-	if r == nil {
-		var zero *Readonly_ForwardData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_NodeRegisterReq ===== Oneof option ====
-type Readonly_MessageBody_NodeRegisterReq struct {
-	value *Readonly_RegisterData
-}
-
-func (r *Readonly_MessageBody_NodeRegisterReq) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_NodeRegisterReq
-}
-
-func (r *Readonly_MessageBody_NodeRegisterReq) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_NodeRegisterReq()
-}
-
-func (r *Readonly_MessageBody_NodeRegisterReq) GetNodeRegisterReq() *Readonly_RegisterData {
-	if r == nil {
-		var zero *Readonly_RegisterData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_NodeRegisterRsp ===== Oneof option ====
-type Readonly_MessageBody_NodeRegisterRsp struct {
-	value *Readonly_RegisterData
-}
-
-func (r *Readonly_MessageBody_NodeRegisterRsp) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_NodeRegisterRsp
-}
-
-func (r *Readonly_MessageBody_NodeRegisterRsp) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_NodeRegisterRsp()
-}
-
-func (r *Readonly_MessageBody_NodeRegisterRsp) GetNodeRegisterRsp() *Readonly_RegisterData {
-	if r == nil {
-		var zero *Readonly_RegisterData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_NodePingReq ===== Oneof option ====
-type Readonly_MessageBody_NodePingReq struct {
-	value *Readonly_PingData
-}
-
-func (r *Readonly_MessageBody_NodePingReq) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_NodePingReq
-}
-
-func (r *Readonly_MessageBody_NodePingReq) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_NodePingReq()
-}
-
-func (r *Readonly_MessageBody_NodePingReq) GetNodePingReq() *Readonly_PingData {
-	if r == nil {
-		var zero *Readonly_PingData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_NodePongRsp ===== Oneof option ====
-type Readonly_MessageBody_NodePongRsp struct {
-	value *Readonly_PingData
-}
-
-func (r *Readonly_MessageBody_NodePongRsp) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_NodePongRsp
-}
-
-func (r *Readonly_MessageBody_NodePongRsp) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_NodePongRsp()
-}
-
-func (r *Readonly_MessageBody_NodePongRsp) GetNodePongRsp() *Readonly_PingData {
-	if r == nil {
-		var zero *Readonly_PingData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_HandshakeConfirm ===== Oneof option ====
-type Readonly_MessageBody_HandshakeConfirm struct {
-	value *Readonly_HandshakeConfirmData
-}
-
-func (r *Readonly_MessageBody_HandshakeConfirm) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_HandshakeConfirm
-}
-
-func (r *Readonly_MessageBody_HandshakeConfirm) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_HandshakeConfirm()
-}
-
-func (r *Readonly_MessageBody_HandshakeConfirm) GetHandshakeConfirm() *Readonly_HandshakeConfirmData {
-	if r == nil {
-		var zero *Readonly_HandshakeConfirmData
-		return zero
-	}
-	return r.value
-}
-
-// ===== Readonly struct for MessageBody_AudpPacketData ===== Oneof option ====
-type Readonly_MessageBody_AudpPacketData struct {
-	value *Readonly_AudpPacket
-}
-
-func (r *Readonly_MessageBody_AudpPacketData) GetMessageBody_MessageType() MessageBody_EnMessageTypeID {
-	return MessageBody_EnMessageTypeID_AudpPacketData
-}
-
-func (r *Readonly_MessageBody_AudpPacketData) GetTypeIDMessageBody_MessageType() lu.TypeID {
-	return GetTypeIDMessageBody_AudpPacketData()
-}
-
-func (r *Readonly_MessageBody_AudpPacketData) GetAudpPacketData() *Readonly_AudpPacket {
-	if r == nil {
-		var zero *Readonly_AudpPacket
-		return zero
-	}
-	return r.value
+func (r Readonly_MessageBody) GetMessageTypeTypeID() lu.TypeID {
+	return r.protoData.GetMessageTypeTypeID()
 }
 
 // ===== Case Enum for MessageBody Oneof MessageType ===== Oneof =====
