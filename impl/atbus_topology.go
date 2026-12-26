@@ -230,49 +230,31 @@ func (r *TopologyRegistry) UpdatePeer(targetBusId types.BusIdType, upstreamBusId
 		upstream = r.mutablePeer(upstreamBusId)
 	}
 
-	// 更新老的关系
 	if peer != nil {
-		peer.setProactivelyAdded(true)
-
-		// 数据更新
-		if data != nil {
+		// 上游未变化时只刷新节点数据，跳过成环检查和路由更新。
+		if peer.upstream == upstream {
+			peer.setProactivelyAdded(true)
 			peer.updateData(data)
-		}
-
-		// 路由关系未更新，不用走后面的流程
-		if peer.GetUpstream() == upstream {
 			return true
 		}
 
-		// 检查成环
-		cur := upstream
-		for cur != nil {
+		// 成环时保留原有节点数据、主动添加标记和上下游关系。
+		for cur := upstream; cur != nil; cur = cur.upstream {
 			if cur.busId == targetBusId {
-				// 成环，拒绝更新
 				return false
 			}
-			cur = cur.upstream
 		}
 
 		// 解除旧的上游关系
 		if peer.upstream != nil {
 			peer.upstream.removeDownstream(targetBusId, peer)
 		}
-		peer.updateUpstream(upstream)
-
-		if upstream != nil {
-			upstream.addDownstream(peer)
-		}
-		return true
+	} else {
+		peer = r.mutablePeer(targetBusId)
 	}
 
-	// 创建新的节点
-	peer = r.mutablePeer(targetBusId)
 	peer.setProactivelyAdded(true)
-	// 数据更新
-	if data != nil {
-		peer.updateData(data)
-	}
+	peer.updateData(data)
 	peer.updateUpstream(upstream)
 	if upstream != nil {
 		upstream.addDownstream(peer)

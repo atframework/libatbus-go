@@ -355,7 +355,7 @@ func TestTopologyRegistryUpdatePeerCycle(t *testing.T) {
 		}
 
 		// Act: update peer1's upstream to peer3 (would create 1 -> 3 -> 2 -> 1)
-		ok := registry.UpdatePeer(1, 3, makeTopologyData(1, "h1", nil))
+		ok := registry.UpdatePeer(1, 3, makeTopologyData(99, "rejected", map[string]string{"zone": "other"}))
 
 		// Assert: reject update and keep previous structure intact
 		assert.False(t, ok)
@@ -363,6 +363,7 @@ func TestTopologyRegistryUpdatePeerCycle(t *testing.T) {
 		p2 = registry.GetPeer(2)
 		p3 = registry.GetPeer(3)
 		if assert.NotNil(t, p1) && assert.NotNil(t, p2) && assert.NotNil(t, p3) {
+			assert.Equal(t, makeTopologyData(1, "h1", nil), p1.GetTopologyData())
 			assert.Nil(t, p1.GetUpstream())
 			assert.Equal(t, types.BusIdType(1), p2.GetUpstream().GetBusId())
 			assert.Equal(t, types.BusIdType(2), p3.GetUpstream().GetBusId())
@@ -375,6 +376,17 @@ func TestTopologyRegistryUpdatePeerCycle(t *testing.T) {
 		if assert.NotNil(t, nextHop) {
 			assert.Equal(t, types.BusIdType(2), nextHop.GetBusId())
 		}
+	})
+
+	t.Run("RejectedCycleKeepsUpstreamPassive", func(t *testing.T) {
+		registry := CreateTopologyRegistry()
+		assert.True(t, registry.UpdatePeer(2, 1, nil))
+
+		assert.False(t, registry.UpdatePeer(1, 2, nil))
+
+		// A rejected update must not prevent cleanup of the implicit parent.
+		registry.RemovePeer(2)
+		assert.Nil(t, registry.GetPeer(1))
 	})
 
 	t.Run("RejectCycleByUpdatingExistingMiddleNode", func(t *testing.T) {
