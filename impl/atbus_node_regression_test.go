@@ -150,6 +150,97 @@ func TestPingTimersServiceAllDuePeersBeforeRescheduledTimers(t *testing.T) {
 	require.Equal(t, []types.BusIdType{2, 3, 2, 3}, pings)
 }
 
+func TestNodeParity_UpstreamPingWhileWaitingForData(t *testing.T) {
+	n, peer := NewNode(), NewNode()
+	for i, node := range []*Node{n, peer} {
+		require.Zero(t, node.Init(types.BusIdType(i+1), nil))
+		t.Cleanup(func() { node.Reset() })
+		require.Zero(t, node.Start())
+	}
+	n.SetTopologyUpstream(peer.GetId())
+	local := CreateEndpoint(n, peer.GetId(), 1, "upstream")
+	remote := CreateEndpoint(peer, n.GetId(), 2, "downstream")
+	require.Zero(t, n.AddEndpoint(local))
+	require.Zero(t, peer.AddEndpoint(remote))
+	toPeer, toNode := newCustomCommandLoopbackConnectionPair(n, peer)
+	require.True(t, local.AddConnection(toPeer, false))
+	require.True(t, remote.AddConnection(toNode, false))
+	require.False(t, local.IsAvailable())
+	pings := 0
+	peer.SetEventHandleOnPingEndpoint(func(_ types.Node, _ types.Endpoint, _ *types.Message, _ *protocol.PingData) error_code.ErrorType {
+		pings++
+		return 0
+	})
+
+	n.configure.UpstreamAddress = toPeer.GetAddress().GetAddress()
+	n.eventTimer.upstreamOpTimepoint = n.GetTimerTick()
+	deadline := local.GetStatisticCreatedTime().Add(n.configure.FirstIdleTimeout)
+	n.Proc(deadline)
+	assert.Equal(t, 1, pings)
+	assert.Same(t, local, n.GetUpstreamEndpoint())
+	n.Proc(deadline.Add(n.configure.PingInterval + time.Nanosecond))
+	assert.Equal(t, 1, pings)
+	assert.Nil(t, n.GetUpstreamEndpoint())
+	assert.Equal(t, types.NodeState_LostUpstream, n.GetState())
+}
+
+func TestNodeParity_RegisterSendFailureClosesOnce(t *testing.T) {
+	server, addr := setupListeningNode(t, 2, nil)
+	t.Cleanup(func() { server.Reset() })
+	n := NewNode()
+	require.Zero(t, n.Init(1, nil))
+	t.Cleanup(func() { n.Reset() })
+	require.Zero(t, n.Start())
+	n.configure.MessageSize = 1
+	closed := 0
+	n.SetEventHandleOnCloseConnection(func(_ types.Node, _ types.Endpoint, _ types.Connection) error_code.ErrorType {
+		closed++
+		return 0
+	})
+
+	require.Equal(t, error_code.EN_ATBUS_ERR_INVALID_SIZE, n.Connect(addr))
+	n.Poll()
+	assert.Equal(t, 1, closed)
+	assert.Zero(t, n.GetConnectionTimerSize())
+}
+
+func TestNodeParity_ConnectionNotificationsDoNotOverrideResult(t *testing.T) {
+	n := NewNode()
+	require.Zero(t, n.Init(1, nil))
+	t.Cleanup(func() { n.Reset() })
+	require.Zero(t, n.Start())
+	conn := CreateConnection(n, "ipv4://127.0.0.1:10001", false)
+	var events []string
+	n.SetEventHandleOnNewConnection(func(_ types.Node, _ types.Connection) error_code.ErrorType {
+		events = append(events, "open")
+		return error_code.EN_ATBUS_ERR_PARAMS
+	})
+	n.SetEventHandleOnPingEndpoint(func(_ types.Node, _ types.Endpoint, _ *types.Message, _ *protocol.PingData) error_code.ErrorType {
+		events = append(events, "ping")
+		return error_code.EN_ATBUS_ERR_PARAMS
+	})
+	n.SetEventHandleOnPongEndpoint(func(_ types.Node, _ types.Endpoint, _ *types.Message, _ *protocol.PingData) error_code.ErrorType {
+		events = append(events, "pong")
+		return error_code.EN_ATBUS_ERR_PARAMS
+	})
+	n.SetEventHandleOnCloseConnection(func(_ types.Node, _ types.Endpoint, _ types.Connection) error_code.ErrorType {
+		events = append(events, "close")
+		return error_code.EN_ATBUS_ERR_PARAMS
+	})
+	n.SetEventHandleOnShutdown(func(_ types.Node, reason error_code.ErrorType) error_code.ErrorType {
+		events = append(events, "shutdown")
+		assert.Equal(t, error_code.EN_ATBUS_ERR_NODE_TIMEOUT, reason)
+		return error_code.EN_ATBUS_ERR_PARAMS
+	})
+
+	assert.Zero(t, n.OnNewConnection(conn))
+	assert.Zero(t, n.OnPing(nil, types.NewMessage(), &protocol.PingData{}))
+	assert.Zero(t, n.OnPong(nil, types.NewMessage(), &protocol.PingData{}))
+	assert.Zero(t, n.OnDisconnect(nil, conn))
+	assert.Zero(t, n.Shutdown(error_code.EN_ATBUS_ERR_NODE_TIMEOUT))
+	assert.Equal(t, []string{"open", "ping", "pong", "close", "shutdown"}, events)
+}
+
 func TestResetPendingConnectionsInRegistrationOrder(t *testing.T) {
 	n := NewNode()
 	require.Zero(t, n.Init(1, nil))

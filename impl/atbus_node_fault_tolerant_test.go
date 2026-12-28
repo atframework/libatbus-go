@@ -48,11 +48,11 @@ func TestAddEndpointFault_BelowThreshold_DoesNotRemove(t *testing.T) {
 	assert.NotNil(t, n.GetEndpoint(0x12345679), "endpoint should still exist in route")
 }
 
-func TestAddEndpointFault_AtThreshold_RemovesEndpoint(t *testing.T) {
-	// Arrange: FaultTolerant=2 (default), so fault count reaching 2 should trigger removal.
+func TestAddEndpointFault_ExceedingToleranceRemovesEndpoint(t *testing.T) {
 	var n Node
 	ret := n.Init(0x12345678, nil)
 	require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, ret)
+	t.Cleanup(func() { n.Reset() })
 	ret = n.Start()
 	require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, ret)
 
@@ -61,15 +61,10 @@ func TestAddEndpointFault_AtThreshold_RemovesEndpoint(t *testing.T) {
 	ret = n.AddEndpoint(ep)
 	require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, ret)
 
-	// Act: first fault should NOT remove
-	removed1 := n.addEndpointFault(ep, nil)
-	assert.False(t, removed1, "first fault should not trigger removal (threshold=2)")
-
-	// Act: second fault should trigger removal (count=2 >= threshold=2)
-	removed2 := n.addEndpointFault(ep, nil)
-
-	// Assert
-	assert.True(t, removed2, "second fault should trigger removal (count=2 >= threshold=2)")
+	require.False(t, n.addEndpointFault(ep, nil))
+	require.False(t, n.addEndpointFault(ep, nil))
+	require.Same(t, ep, n.GetEndpoint(ep.GetId()))
+	assert.True(t, n.addEndpointFault(ep, nil))
 	assert.Nil(t, n.GetEndpoint(0x12345679), "endpoint should be removed from route")
 }
 
@@ -90,16 +85,13 @@ func TestAddEndpointFault_HighThreshold_AccumulatesCorrectly(t *testing.T) {
 	ret = n.AddEndpoint(ep)
 	require.Equal(t, error_code.EN_ATBUS_ERR_SUCCESS, ret)
 
-	// Act: accumulate 4 faults (all below threshold)
-	for i := 0; i < 4; i++ {
+	for i := range conf.FaultTolerant {
 		removed := n.addEndpointFault(ep, nil)
 		assert.False(t, removed, "fault %d should not trigger removal", i+1)
 	}
 	assert.NotNil(t, n.GetEndpoint(0x12345680))
 
-	// Act: 5th fault reaches threshold
-	removed := n.addEndpointFault(ep, nil)
-	assert.True(t, removed, "fault 5 should trigger removal (count=5 >= threshold=5)")
+	assert.True(t, n.addEndpointFault(ep, nil))
 	assert.Nil(t, n.GetEndpoint(0x12345680))
 }
 
@@ -144,7 +136,7 @@ func TestAddConnectionFault_BelowThreshold_DoesNotReset(t *testing.T) {
 	assert.NotEqual(t, types.ConnectionState_Disconnected, conn.GetStatus())
 }
 
-func TestAddConnectionFault_AtThreshold_ResetsConnection(t *testing.T) {
+func TestAddConnectionFault_ExceedingToleranceResetsConnection(t *testing.T) {
 	// Arrange: default FaultTolerant=2
 	var n Node
 	ret := n.Init(0x12345678, nil)
@@ -158,15 +150,11 @@ func TestAddConnectionFault_AtThreshold_ResetsConnection(t *testing.T) {
 	conn.setStatus(types.ConnectionState_Connected)
 	ep.AddConnection(conn, false)
 
-	// Act: first fault
-	reset1 := n.addConnectionFault(conn)
-	assert.False(t, reset1, "first fault should not reset (threshold=2)")
-
-	// Act: second fault reaches threshold
-	reset2 := n.addConnectionFault(conn)
-
-	// Assert
-	assert.True(t, reset2, "second fault should reset connection (count=2 >= threshold=2)")
+	require.False(t, n.addConnectionFault(conn))
+	require.False(t, n.addConnectionFault(conn))
+	require.Equal(t, types.ConnectionState_Connected, conn.GetStatus())
+	assert.True(t, n.addConnectionFault(conn))
+	assert.Equal(t, types.ConnectionState_Disconnected, conn.GetStatus())
 }
 
 func TestAddConnectionFault_NilConnection_ReturnsFalse(t *testing.T) {
@@ -184,6 +172,7 @@ func TestAddConnectionFaultBeforeRegistration(t *testing.T) {
 	conn := CreateConnection(n, "ipv4://127.0.0.1:1", false)
 	conn.setStatus(types.ConnectionState_Handshaking)
 	require.Nil(t, conn.GetBinding())
+	require.False(t, n.addConnectionFault(conn))
 	require.False(t, n.addConnectionFault(conn))
 	require.True(t, n.addConnectionFault(conn))
 	assert.Equal(t, types.ConnectionState_Disconnected, conn.GetStatus())

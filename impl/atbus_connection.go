@@ -303,13 +303,7 @@ func (c *Connection) connect(endpoint types.Endpoint) types.ErrorType {
 	}
 	c.setStatus(types.ConnectionState_Handshaking)
 
-	ret = c.owner.OnNewConnection(c)
-	if ret != error_code.EN_ATBUS_ERR_SUCCESS {
-		c.Reset()
-		return ret
-	}
-
-	return error_code.EN_ATBUS_ERR_SUCCESS
+	return c.owner.OnNewConnection(c)
 }
 
 func (c *Connection) Disconnect() types.ErrorType {

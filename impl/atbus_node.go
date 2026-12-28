@@ -95,7 +95,6 @@ type Node struct {
 	nodeRoute endpointCollection
 
 	topologyRegistry *TopologyRegistry
-	topologyData     *types.TopologyData
 
 	eventHandleset types.NodeEventHandleSet
 
@@ -290,20 +289,13 @@ func (n *Node) Init(id types.BusIdType, conf *types.NodeConfigure) error_code.Er
 		cloneNodeConfigure(&n.configure, conf)
 	}
 
-	// Initialize topology
-	if n.topologyRegistry == nil {
-		n.topologyRegistry = CreateTopologyRegistry()
-	}
-	if n.topologyData == nil {
-		n.topologyData = &types.TopologyData{}
-	}
-	n.topologyData.Pid = n.GetSelfPid()
-	n.topologyData.Hostname = n.GetSelfHostname()
-	n.topologyData.Labels = n.configure.TopologyLabels
-
+	n.topologyRegistry = CreateTopologyRegistry()
 	if id != 0 {
-		// Initialize with self peer data
-		n.topologyRegistry.UpdatePeer(id, 0, n.topologyData)
+		n.topologyRegistry.UpdatePeer(id, 0, &types.TopologyData{
+			Pid:      n.GetSelfPid(),
+			Hostname: n.GetSelfHostname(),
+			Labels:   n.configure.TopologyLabels,
+		})
 	}
 
 	// Load crypto and compression configuration
@@ -962,18 +954,12 @@ func (n *Node) processUpstreamOperations(now time.Time) {
 			n.setState(types.NodeState_ConnectingUpstream)
 		}
 	} else {
-		// Check if upstream is available
-		if n.upstream.node != nil && !n.upstream.node.IsAvailable() {
-			createdTime := n.upstream.node.GetStatisticCreatedTime()
-			if createdTime.Add(n.configure.FirstIdleTimeout).Before(now) {
-				n.AddEndpointGcList(n.upstream.node)
-			}
-		} else if n.upstream.node != nil {
-			res := n.pingEndpoint(n.upstream.node)
-			if res != error_code.EN_ATBUS_ERR_SUCCESS {
-				n.LogError(nil, nil, 0, res,
-					fmt.Sprintf("ping upstream node %s failed", n.configure.UpstreamAddress))
-			}
+		ep := n.upstream.node
+		if !ep.IsAvailable() && ep.GetStatisticCreatedTime().Add(n.configure.FirstIdleTimeout).Before(now) {
+			n.AddEndpointGcList(ep)
+		} else if res := n.pingEndpoint(ep); res != error_code.EN_ATBUS_ERR_SUCCESS {
+			n.LogError(nil, nil, 0, res,
+				fmt.Sprintf("ping upstream node %s failed", n.configure.UpstreamAddress))
 		}
 
 		// ping包不需要重试
@@ -1648,7 +1634,6 @@ func (n *Node) SetTopologyUpstream(tid types.BusIdType) {
 		return
 	}
 
-	// 初始化先复制一份，后面再更新
 	selfTopology := n.topologyRegistry.GetPeerInstance(selfId)
 
 	// 上游未变化则直接跳过
@@ -1682,17 +1667,10 @@ func (n *Node) SetTopologyUpstream(tid types.BusIdType) {
 	// event
 	handle := n.eventHandleset.OnTopologyUpdateUpstream
 	if handle != nil {
-		var up *TopologyPeer = nil
-		if tid != 0 {
-			up = n.topologyRegistry.GetPeerInstance(tid)
-		}
-		if selfTopology == nil {
-			selfTopology = n.topologyRegistry.GetPeerInstance(selfId)
-		}
-
+		selfTopology = n.topologyRegistry.GetPeerInstance(selfId)
 		fgd := &nodeFlagGuard{}
 		fgd.openFlag(n, types.NodeFlag_InCallback)
-		handle(n, selfTopology, up, n.topologyData)
+		handle(n, selfTopology, selfTopology.GetUpstream(), selfTopology.GetTopologyData())
 		fgd.closeFlag()
 	}
 }
@@ -1768,6 +1746,9 @@ func (n *Node) AddEndpoint(ep types.Endpoint) error_code.ErrorType {
 
 	// 上游节点单独判定
 	if isUpdateUpstream {
+		if old := n.upstream.node; old != nil {
+			old.ClearPingTimer()
+		}
 		n.upstream.node = ep.(*Endpoint)
 
 		if !ep.GetFlag(types.EndpointFlag_HasPingTimer) {
@@ -1795,7 +1776,9 @@ func (n *Node) AddEndpoint(ep types.Endpoint) error_code.ErrorType {
 	}
 
 	if n.insertChild(&n.nodeRoute, ep.(*Endpoint), false) {
-		ep.AddPingTimer()
+		if n.GetEndpoint(ep.GetId()) == ep {
+			ep.AddPingTimer()
+		}
 
 		return error_code.EN_ATBUS_ERR_SUCCESS
 	}
@@ -2199,17 +2182,15 @@ func (n *Node) OnDisconnect(ep types.Endpoint, conn types.Connection) error_code
 		}
 	}
 
-	ret := error_code.EN_ATBUS_ERR_SUCCESS
-	// event
 	handle := n.eventHandleset.OnCloseConnection
 	if handle != nil {
 		fgd := &nodeFlagGuard{}
 		fgd.openFlag(n, types.NodeFlag_InCallback)
-		ret = handle(n, ep, conn)
+		handle(n, ep, conn)
 		fgd.closeFlag()
 	}
 
-	return ret
+	return error_code.EN_ATBUS_ERR_SUCCESS
 }
 
 func (n *Node) OnNewConnection(conn types.Connection) error_code.ErrorType {
@@ -2217,30 +2198,29 @@ func (n *Node) OnNewConnection(conn types.Connection) error_code.ErrorType {
 		return error_code.EN_ATBUS_ERR_PARAMS
 	}
 
-	ret := error_code.EN_ATBUS_ERR_SUCCESS
 	handle := n.eventHandleset.OnNewConnection
 	if handle != nil {
 		fgd := &nodeFlagGuard{}
 		fgd.openFlag(n, types.NodeFlag_InCallback)
-		ret = handle(n, conn)
+		handle(n, conn)
 		fgd.closeFlag()
 	}
 
-	// 如果ID有效，且是IO流连接，则发送注册协议
-	// ID为0则是临时节点，不需要注册
+	// 客户端流连接由发起方发送注册请求。
 	if conn.CheckFlag(types.ConnectionFlag_RegFd) &&
-		false == conn.CheckFlag(types.ConnectionFlag_ListenFd) &&
+		!conn.CheckFlag(types.ConnectionFlag_ListenFd) &&
 		conn.CheckFlag(types.ConnectionFlag_ClientMode) {
-		ret = message_handle.SendRegister(types.MessageBodyTypeNodeRegisterReq, n, conn,
+		ret := message_handle.SendRegister(types.MessageBodyTypeNodeRegisterReq, n, conn,
 			error_code.EN_ATBUS_ERR_SUCCESS, n.AllocateMessageSequence())
 		if ret != error_code.EN_ATBUS_ERR_SUCCESS {
 			n.LogError(nil, conn, 0, ret,
 				fmt.Sprintf("send node register message to %s failed", conn.GetAddress().GetAddress()))
 			conn.Reset()
+			return ret
 		}
 	}
 
-	return ret
+	return error_code.EN_ATBUS_ERR_SUCCESS
 }
 
 func (n *Node) OnRegister(ep types.Endpoint, conn types.Connection, code error_code.ErrorType) {
@@ -2294,11 +2274,11 @@ func (n *Node) OnShutdown(code error_code.ErrorType) error_code.ErrorType {
 	if handle != nil {
 		fgd := &nodeFlagGuard{}
 		fgd.openFlag(n, types.NodeFlag_InCallback)
-		code = handle(n, code)
+		handle(n, code)
 		fgd.closeFlag()
 	}
 
-	return code
+	return error_code.EN_ATBUS_ERR_SUCCESS
 }
 
 func (n *Node) OnUpstreamRegisterDone() {
@@ -2353,16 +2333,15 @@ func (n *Node) OnPing(ep types.Endpoint, message *types.Message, body *protocol.
 		return error_code.EN_ATBUS_ERR_PARAMS
 	}
 
-	code := error_code.EN_ATBUS_ERR_SUCCESS
 	handle := n.eventHandleset.OnEndpointPing
 	if handle != nil {
 		fgd := &nodeFlagGuard{}
 		fgd.openFlag(n, types.NodeFlag_InCallback)
-		code = handle(n, ep, message, body)
+		handle(n, ep, message, body)
 		fgd.closeFlag()
 	}
 
-	return code
+	return error_code.EN_ATBUS_ERR_SUCCESS
 }
 
 func (n *Node) OnPong(ep types.Endpoint, message *types.Message, body *protocol.PingData) error_code.ErrorType {
@@ -2370,16 +2349,15 @@ func (n *Node) OnPong(ep types.Endpoint, message *types.Message, body *protocol.
 		return error_code.EN_ATBUS_ERR_PARAMS
 	}
 
-	code := error_code.EN_ATBUS_ERR_SUCCESS
 	handle := n.eventHandleset.OnEndpointPong
 	if handle != nil {
 		fgd := &nodeFlagGuard{}
 		fgd.openFlag(n, types.NodeFlag_InCallback)
-		code = handle(n, ep, message, body)
+		handle(n, ep, message, body)
 		fgd.closeFlag()
 	}
 
-	return code
+	return error_code.EN_ATBUS_ERR_SUCCESS
 }
 
 func (n *Node) addEndpointFault(ep types.Endpoint, conn types.Connection) bool {
@@ -2388,7 +2366,7 @@ func (n *Node) addEndpointFault(ep types.Endpoint, conn types.Connection) bool {
 	}
 
 	faultCount := ep.AddStatisticFault()
-	if faultCount >= uint64(n.configure.FaultTolerant) {
+	if faultCount > uint64(n.configure.FaultTolerant) {
 		n.LogError(ep, conn, 0, error_code.EN_ATBUS_ERR_ATNODE_FAULT_TOLERANT,
 			fmt.Sprintf("endpoint %d fault count %d exceeds threshold", ep.GetId(), faultCount))
 		n.RemoveEndpoint(ep)
@@ -2404,9 +2382,9 @@ func (n *Node) addConnectionFault(conn types.Connection) bool {
 	}
 
 	faultCount := conn.AddStatisticFault()
-	if faultCount >= uint64(n.configure.FaultTolerant) {
+	if faultCount > uint64(n.configure.FaultTolerant) {
 		n.LogError(conn.GetBinding(), conn, 0, error_code.EN_ATBUS_ERR_ATNODE_FAULT_TOLERANT,
-			fmt.Sprintf("connection fault count %d reaches threshold", faultCount))
+			fmt.Sprintf("connection fault count %d exceeds threshold", faultCount))
 		conn.Reset()
 		return true
 	}
@@ -3145,7 +3123,7 @@ func (n *Node) insertChild(col *endpointCollection, ep *Endpoint, ignoreEvent bo
 	}
 
 	oldEp, exists := col.endpointInstance[ep.GetId()]
-	if exists && ep == oldEp {
+	if exists && ep != oldEp {
 		return true
 	}
 	col.endpointInstance[ep.GetId()] = ep
@@ -3180,9 +3158,9 @@ func (n *Node) removeChild(col *endpointCollection, tid types.BusIdType, expecte
 
 	delete(col.endpointInstance, tid)
 	delete(col.endpointInterface, tid)
-	ep.ClearPingTimer()
-
-	if !ignoreEvent && n != nil {
+	// 切换上游只改变路由归属，保留该端点的心跳定时器。
+	if !ignoreEvent {
+		ep.ClearPingTimer()
 		handle := n.GetEventHandleOnRemoveEndpoint()
 		if handle != nil {
 			var fg nodeFlagGuard
@@ -3197,18 +3175,22 @@ func (n *Node) removeChild(col *endpointCollection, tid types.BusIdType, expecte
 
 // removeRouteCollection removes all endpoints from the collection
 func (n *Node) removeRouteCollection(col *endpointCollection) {
-	if col == nil {
+	if col == nil || len(col.endpointInstance) == 0 {
 		return
 	}
 
-	// Callbacks can modify the collection while endpoints are detached.
-	endpoints := make([]*Endpoint, 0, len(col.endpointInstance))
-	for _, ep := range col.endpointInstance {
-		endpoints = append(endpoints, ep)
+	endpoints := col.endpointInstance
+	col.endpointInstance = make(map[types.BusIdType]*Endpoint)
+	clear(col.endpointInterface)
+	if handle := n.GetEventHandleOnRemoveEndpoint(); handle != nil {
+		var fg nodeFlagGuard
+		fg.openFlag(n, types.NodeFlag_InCallback)
+		for _, ep := range endpoints {
+			handle(n, ep, error_code.EN_ATBUS_ERR_SUCCESS)
+		}
+		fg.closeFlag()
 	}
-
 	for _, ep := range endpoints {
-		n.removeChild(col, ep.GetId(), ep, false)
 		ep.Reset()
 	}
 }

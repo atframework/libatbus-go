@@ -109,7 +109,7 @@ func (e *Endpoint) Reset() {
 		if conn == nil {
 			continue
 		}
-		setConnectionBinding(conn, nil)
+		// 数据连接在 Reset 中解除绑定，关闭回调仍能识别原端点。
 		conn.Reset()
 	}
 
